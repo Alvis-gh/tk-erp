@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from pydantic import EmailStr, ValidationInfo, field_validator
-from sqlalchemy import UniqueConstraint
+from sqlalchemy import BigInteger, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -16,6 +16,7 @@ class UserBase(SQLModel):
     email: EmailStr = Field(unique=True, index=True, max_length=255)
     is_active: bool = True
     is_superuser: bool = False
+    read_only: bool = False
     full_name: str | None = Field(default=None, max_length=255)
 
 
@@ -35,6 +36,7 @@ class UserUpdate(SQLModel):
     email: EmailStr | None = Field(default=None, max_length=255)
     is_active: bool | None = None
     is_superuser: bool | None = None
+    read_only: bool | None = None
     full_name: str | None = Field(default=None, max_length=255)
     password: str | None = Field(default=None, min_length=8, max_length=128)
 
@@ -379,6 +381,8 @@ class StockAction(SQLModel):
 
 
 class StockRow(SQLModel):
+    reserved: int
+    available: int
     id: uuid.UUID
     name: str
     code: str
@@ -405,3 +409,147 @@ class StockHistory(SQLModel):
 class StockHistoryPage(SQLModel):
     data: list[StockHistory]
     more: bool
+
+
+Currency = Literal["CNY", "USD", "MYR", "SGD", "THB", "PHP", "VND", "IDR", "GBP", "EUR"]
+
+
+class SalesItem(SQLModel):
+    code: str = Field(min_length=1, max_length=64)
+    quantity: int = Field(ge=1, le=50000)
+    price_cents: int = Field(ge=1, le=999999999)
+
+
+class OrderInput(SQLModel):
+    number: str = Field(min_length=1, max_length=80)
+    currency: Currency
+    rate_e8: int = Field(ge=1, le=100000000000)
+    fee_cents: int = Field(default=0, ge=0, le=999999999)
+    shipping_cents: int = Field(default=0, ge=0, le=999999999)
+    lines: list[SalesItem] = Field(min_length=1, max_length=50)
+
+    @field_validator("number", mode="before")
+    @classmethod
+    def strip_number(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class OrderBatch(SQLModel):
+    shop_id: uuid.UUID
+    warehouse_id: uuid.UUID
+    mode: Literal["manual", "excel", "simulation"]
+    orders: list[OrderInput] = Field(min_length=1, max_length=200)
+
+
+class Sale(SQLModel, table=True):
+    __table_args__ = (
+        UniqueConstraint("shop_id", "number", name="uq_sale_shop_number"),
+    )
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    shop_id: uuid.UUID = Field(foreign_key="shop.id", index=True)
+    warehouse_id: uuid.UUID = Field(foreign_key="warehouse.id", index=True)
+    number: str = Field(max_length=80)
+    currency: str = Field(max_length=3)
+    rate_e8: int = Field(sa_type=BigInteger)
+    fee_cents: int
+    shipping_cents: int
+    refund_cents: int = Field(default=0, sa_type=BigInteger)
+    mode: str = Field(max_length=16)
+    status: str = Field(default="pending", max_length=20, index=True)
+    carrier: str = Field(default="", max_length=80)
+    tracking: str = Field(default="", max_length=100)
+    created_at: datetime = Field(default_factory=get_datetime_utc, index=True)
+    shipped_at: datetime | None = None
+    delivered_at: datetime | None = None
+    lines: list[SaleLine] = Relationship(
+        sa_relationship_kwargs={"lazy": "selectin", "order_by": "SaleLine.code"}
+    )
+    events: list[SaleEvent] = Relationship(
+        sa_relationship_kwargs={"lazy": "selectin", "order_by": "SaleEvent.created_at"}
+    )
+
+
+class SaleLine(SQLModel, table=True):
+    sale_id: uuid.UUID = Field(
+        foreign_key="sale.id", ondelete="CASCADE", primary_key=True
+    )
+    variant_id: uuid.UUID = Field(
+        foreign_key="variant.id", primary_key=True, index=True
+    )
+    name: str = Field(max_length=150)
+    code: str = Field(max_length=64)
+    spec: str = Field(max_length=100)
+    quantity: int
+    cost_cents: int
+    price_cents: int
+
+
+class SaleEvent(SQLModel, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    sale_id: uuid.UUID = Field(foreign_key="sale.id", ondelete="CASCADE", index=True)
+    actor_id: uuid.UUID | None = Field(foreign_key="user.id", ondelete="SET NULL")
+    action: str = Field(max_length=20)
+    note: str = Field(max_length=300)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class OrderAction(SQLModel):
+    action: Literal["cancel", "ship", "deliver", "refund", "return", "fees"]
+    carrier: str = Field(default="", max_length=80)
+    tracking: str = Field(default="", max_length=100)
+    reason: str = Field(default="", max_length=200)
+    refund_cents: int = Field(default=0, ge=0, le=9000000000000000)
+    fee_cents: int | None = Field(default=None, ge=0, le=999999999)
+    shipping_cents: int | None = Field(default=None, ge=0, le=999999999)
+
+
+class SalePublic(SQLModel):
+    id: uuid.UUID
+    number: str
+    shop_id: uuid.UUID
+    warehouse_id: uuid.UUID
+    currency: str
+    rate_e8: int
+    mode: str
+    status: str
+    carrier: str
+    tracking: str
+    created_at: datetime
+    lines: list[SaleLine]
+    events: list[SaleEvent]
+    amount_cents: int
+    refund_cents: int
+    revenue_cny: int
+    cost_cny: int
+    fee_cents: int
+    shipping_cents: int
+    profit_cny: int
+
+
+class SalesPage(SQLModel):
+    data: list[SalePublic]
+    count: int
+
+
+class Totals(SQLModel):
+    name: str
+    orders: int = 0
+    sales: int = 0
+    refunds: int = 0
+    cost: int = 0
+    fees: int = 0
+    shipping: int = 0
+    profit: int = 0
+
+
+class SalesReport(SQLModel):
+    totals: Totals
+    by_shop: list[Totals]
+    by_day: list[Totals]
+    by_currency: list[Totals]
+    pending: int
+    shipped: int
+    delivered: int
+    aftersales: int
+    units: int
+    top_skus: list[tuple[str, int]]

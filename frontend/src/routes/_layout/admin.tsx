@@ -63,7 +63,7 @@ function Admin() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">成员管理</h1>
           <p className="text-muted-foreground">
-            创建账号，分配管理员或运营权限
+            创建账号，分配管理员、运营或只读权限
           </p>
         </div>
         <AddUser />

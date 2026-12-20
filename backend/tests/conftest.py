@@ -11,6 +11,7 @@ from app.models import (
     DEFAULT_WAREHOUSE,
     Product,
     Purchase,
+    Sale,
     Shop,
     StockEntry,
     Supplier,
@@ -26,6 +27,7 @@ def db() -> Generator[Session]:
     with Session(engine) as session:
         init_db(session)
         yield session
+        session.exec(delete(Sale))
         session.exec(delete(StockEntry))
         session.exec(delete(Purchase))
         session.exec(delete(Supplier))

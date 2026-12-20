@@ -107,7 +107,11 @@ def delete_shop(
     if not current_user.is_superuser and (shop.owner_id != current_user.id):
         raise HTTPException(status_code=403, detail="Not enough permissions")
     session.delete(shop)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(409, detail="该店铺已有销售订单，不能删除") from exc
     return Message(message="Shop deleted successfully")
 
 

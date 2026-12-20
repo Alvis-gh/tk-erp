@@ -22,3 +22,5 @@ backend/app/frontend/
 **/*.log
 **/*.pfx
 **/*.p12
+
+backups/

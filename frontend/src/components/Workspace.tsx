@@ -29,6 +29,8 @@ import useAuth from "@/hooks/useAuth"
 const pages = {
   "/": "工作台",
   "/shops": "店铺管理",
+  "/orders": "销售订单",
+  "/reports": "经营报表",
   "/products": "商品库",
   "/purchases": "采购管理",
   "/inventory": "库存管理",
@@ -64,7 +66,7 @@ function useDirectory() {
     queryFn: ({ signal }) => loadShops(signal),
     staleTime: 30000,
   })
-  const key = "tk:scope:" + user?.id
+  const key = `tk:scope:${user?.id}`
   const [id, setId] = useState(() => sessionStorage.getItem(key))
   const all = result.data ?? []
   const current = all.find((shop) => shop.id === id)

@@ -44,7 +44,11 @@ export const columns: ColumnDef<DataTableFeatures, UserTableData>[] = [
     header: "角色",
     cell: ({ row }) => (
       <Badge variant={row.original.is_superuser ? "default" : "secondary"}>
-        {row.original.is_superuser ? "管理员" : "运营"}
+        {row.original.is_superuser
+          ? "管理员"
+          : row.original.read_only
+            ? "只读"
+            : "运营"}
       </Badge>
     ),
   },

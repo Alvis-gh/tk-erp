@@ -17,8 +17,10 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 import { Route as LayoutInventoryRouteImport } from './routes/_layout/inventory'
+import { Route as LayoutOrdersRouteImport } from './routes/_layout/orders'
 import { Route as LayoutProductsRouteImport } from './routes/_layout/products'
 import { Route as LayoutPurchasesRouteImport } from './routes/_layout/purchases'
+import { Route as LayoutReportsRouteImport } from './routes/_layout/reports'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
 import { Route as LayoutShopsRouteImport } from './routes/_layout/shops'
 
@@ -61,6 +63,11 @@ const LayoutInventoryRoute = LayoutInventoryRouteImport.update({
   path: '/inventory',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutOrdersRoute = LayoutOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutProductsRoute = LayoutProductsRouteImport.update({
   id: '/products',
   path: '/products',
@@ -69,6 +76,11 @@ const LayoutProductsRoute = LayoutProductsRouteImport.update({
 const LayoutPurchasesRoute = LayoutPurchasesRouteImport.update({
   id: '/purchases',
   path: '/purchases',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutReportsRoute = LayoutReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
@@ -90,8 +102,10 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
   '/inventory': typeof LayoutInventoryRoute
+  '/orders': typeof LayoutOrdersRoute
   '/products': typeof LayoutProductsRoute
   '/purchases': typeof LayoutPurchasesRoute
+  '/reports': typeof LayoutReportsRoute
   '/settings': typeof LayoutSettingsRoute
   '/shops': typeof LayoutShopsRoute
 }
@@ -102,8 +116,10 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
   '/inventory': typeof LayoutInventoryRoute
+  '/orders': typeof LayoutOrdersRoute
   '/products': typeof LayoutProductsRoute
   '/purchases': typeof LayoutPurchasesRoute
+  '/reports': typeof LayoutReportsRoute
   '/settings': typeof LayoutSettingsRoute
   '/shops': typeof LayoutShopsRoute
   '/': typeof LayoutIndexRoute
@@ -117,8 +133,10 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/_layout/admin': typeof LayoutAdminRoute
   '/_layout/inventory': typeof LayoutInventoryRoute
+  '/_layout/orders': typeof LayoutOrdersRoute
   '/_layout/products': typeof LayoutProductsRoute
   '/_layout/purchases': typeof LayoutPurchasesRoute
+  '/_layout/reports': typeof LayoutReportsRoute
   '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/shops': typeof LayoutShopsRoute
   '/_layout/': typeof LayoutIndexRoute
@@ -133,8 +151,10 @@ export interface FileRouteTypes {
     | '/signup'
     | '/admin'
     | '/inventory'
+    | '/orders'
     | '/products'
     | '/purchases'
+    | '/reports'
     | '/settings'
     | '/shops'
   fileRoutesByTo: FileRoutesByTo
@@ -145,8 +165,10 @@ export interface FileRouteTypes {
     | '/signup'
     | '/admin'
     | '/inventory'
+    | '/orders'
     | '/products'
     | '/purchases'
+    | '/reports'
     | '/settings'
     | '/shops'
     | '/'
@@ -159,8 +181,10 @@ export interface FileRouteTypes {
     | '/signup'
     | '/_layout/admin'
     | '/_layout/inventory'
+    | '/_layout/orders'
     | '/_layout/products'
     | '/_layout/purchases'
+    | '/_layout/reports'
     | '/_layout/settings'
     | '/_layout/shops'
     | '/_layout/'
@@ -232,6 +256,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutInventoryRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/orders': {
+      id: '/_layout/orders'
+      path: '/orders'
+      fullPath: '/orders'
+      preLoaderRoute: typeof LayoutOrdersRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/products': {
       id: '/_layout/products'
       path: '/products'
@@ -244,6 +275,13 @@ declare module '@tanstack/react-router' {
       path: '/purchases'
       fullPath: '/purchases'
       preLoaderRoute: typeof LayoutPurchasesRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/reports': {
+      id: '/_layout/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof LayoutReportsRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/settings': {
@@ -266,8 +304,10 @@ declare module '@tanstack/react-router' {
 interface LayoutRouteChildren {
   LayoutAdminRoute: typeof LayoutAdminRoute
   LayoutInventoryRoute: typeof LayoutInventoryRoute
+  LayoutOrdersRoute: typeof LayoutOrdersRoute
   LayoutProductsRoute: typeof LayoutProductsRoute
   LayoutPurchasesRoute: typeof LayoutPurchasesRoute
+  LayoutReportsRoute: typeof LayoutReportsRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
   LayoutShopsRoute: typeof LayoutShopsRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
@@ -276,8 +316,10 @@ interface LayoutRouteChildren {
 const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutAdminRoute: LayoutAdminRoute,
   LayoutInventoryRoute: LayoutInventoryRoute,
+  LayoutOrdersRoute: LayoutOrdersRoute,
   LayoutProductsRoute: LayoutProductsRoute,
   LayoutPurchasesRoute: LayoutPurchasesRoute,
+  LayoutReportsRoute: LayoutReportsRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
   LayoutShopsRoute: LayoutShopsRoute,
   LayoutIndexRoute: LayoutIndexRoute,

@@ -45,10 +45,12 @@ const kinds: Record<string, string> = {
   transfer_out: "调拨出库",
   count: "库存盘点",
   purchase: "采购入库",
+  sale: "销售发货",
+  return: "销售退货",
 }
 const money = (c: number) =>
   `¥${(c / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const low = (r: StockRow) => r.minimum > 0 && r.quantity <= r.minimum
+const low = (r: StockRow) => r.minimum > 0 && r.available <= r.minimum
 type Edit = { kind: keyof typeof actions; row: StockRow; reference: string }
 type Change =
   | { move: StockAction }
@@ -370,15 +372,18 @@ function Inventory() {
                     </span>
                   )}
                 </div>
-                <div className="flex gap-5 items-center text-sm tabular-nums">
+                <div className="flex flex-wrap gap-3 items-center text-sm tabular-nums">
                   <div>
                     <p className="text-xs text-muted-foreground">在库</p>
                     <strong className={low(r) ? "text-amber-700" : ""}>
                       {r.quantity} 件
                     </strong>
+                    <p className="text-xs whitespace-nowrap">
+                      可用 {r.available} · 预占 {r.reserved}
+                    </p>
                     {low(r) && (
                       <span className="text-xs ml-1 text-amber-700">
-                        {r.quantity ? "需补货" : "缺货"}
+                        {r.available ? "需补货" : "缺货"}
                       </span>
                     )}
                   </div>
@@ -408,7 +413,8 @@ function Inventory() {
                       variant={kind === "in" ? "default" : "outline"}
                       disabled={
                         change.isPending ||
-                        ((kind === "out" || kind === "transfer") && !r.quantity)
+                        ((kind === "out" || kind === "transfer") &&
+                          !r.available)
                       }
                       onClick={() =>
                         setEdit({ row: r, kind, reference: reference() })
@@ -488,7 +494,7 @@ function Inventory() {
             </DialogTitle>
             <DialogDescription className="break-all">
               {dialog
-                ? `${site?.name} · ${dialog.row.name} · ${dialog.row.code} · ${dialog.row.spec} · 账面 ${dialog.row.quantity} 件`
+                ? `${site?.name} · ${dialog.row.name} · ${dialog.row.code} · ${dialog.row.spec} · 账面 ${dialog.row.quantity} 件 · 可用 ${dialog.row.available} 件`
                 : "全团队共用仓库名称，成员只能操作自己的商品。"}
             </DialogDescription>
             <form className="space-y-4 text-sm" onSubmit={submit}>
@@ -537,7 +543,7 @@ function Inventory() {
                       min={["count", "minimum"].includes(dialog.kind) ? 0 : 1}
                       max={
                         ["transfer", "out"].includes(dialog.kind)
-                          ? Math.min(1000000000, dialog.row.quantity)
+                          ? Math.min(1000000000, dialog.row.available)
                           : 1000000000
                       }
                       defaultValue={

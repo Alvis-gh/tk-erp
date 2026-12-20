@@ -35,6 +35,16 @@ export type Body_login_login_access_token = {
 };
 
 /**
+ * Body_orders-preview
+ */
+export type Body_orders_preview = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * HTTPValidationError
  */
 export type HTTPValidationError = {
@@ -66,6 +76,92 @@ export type NewPassword = {
      * New Password
      */
     new_password: string;
+};
+
+/**
+ * OrderAction
+ */
+export type OrderAction = {
+    /**
+     * Action
+     */
+    action: 'cancel' | 'ship' | 'deliver' | 'refund' | 'return' | 'fees';
+    /**
+     * Carrier
+     */
+    carrier?: string;
+    /**
+     * Tracking
+     */
+    tracking?: string;
+    /**
+     * Reason
+     */
+    reason?: string;
+    /**
+     * Refund Cents
+     */
+    refund_cents?: number;
+    /**
+     * Fee Cents
+     */
+    fee_cents?: number | null;
+    /**
+     * Shipping Cents
+     */
+    shipping_cents?: number | null;
+};
+
+/**
+ * OrderBatch
+ */
+export type OrderBatch = {
+    /**
+     * Shop Id
+     */
+    shop_id: string;
+    /**
+     * Warehouse Id
+     */
+    warehouse_id: string;
+    /**
+     * Mode
+     */
+    mode: 'manual' | 'excel' | 'simulation';
+    /**
+     * Orders
+     */
+    orders: Array<OrderInput>;
+};
+
+/**
+ * OrderInput
+ */
+export type OrderInput = {
+    /**
+     * Number
+     */
+    number: string;
+    /**
+     * Currency
+     */
+    currency: 'CNY' | 'USD' | 'MYR' | 'SGD' | 'THB' | 'PHP' | 'VND' | 'IDR' | 'GBP' | 'EUR';
+    /**
+     * Rate E8
+     */
+    rate_e8: number;
+    /**
+     * Fee Cents
+     */
+    fee_cents?: number;
+    /**
+     * Shipping Cents
+     */
+    shipping_cents?: number;
+    /**
+     * Lines
+     */
+    lines: Array<SalesItem>;
 };
 
 /**
@@ -284,6 +380,238 @@ export type PurchasePublic = {
      * Lines
      */
     lines: Array<PurchaseLine>;
+};
+
+/**
+ * SaleEvent
+ */
+export type SaleEvent = {
+    /**
+     * Id
+     */
+    id?: string;
+    /**
+     * Sale Id
+     */
+    sale_id: string;
+    /**
+     * Actor Id
+     */
+    actor_id: string | null;
+    /**
+     * Action
+     */
+    action: string;
+    /**
+     * Note
+     */
+    note: string;
+    /**
+     * Created At
+     */
+    created_at?: string;
+};
+
+/**
+ * SaleLine
+ */
+export type SaleLine = {
+    /**
+     * Sale Id
+     */
+    sale_id: string;
+    /**
+     * Variant Id
+     */
+    variant_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Spec
+     */
+    spec: string;
+    /**
+     * Quantity
+     */
+    quantity: number;
+    /**
+     * Cost Cents
+     */
+    cost_cents: number;
+    /**
+     * Price Cents
+     */
+    price_cents: number;
+};
+
+/**
+ * SalePublic
+ */
+export type SalePublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Number
+     */
+    number: string;
+    /**
+     * Shop Id
+     */
+    shop_id: string;
+    /**
+     * Warehouse Id
+     */
+    warehouse_id: string;
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Rate E8
+     */
+    rate_e8: number;
+    /**
+     * Mode
+     */
+    mode: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Carrier
+     */
+    carrier: string;
+    /**
+     * Tracking
+     */
+    tracking: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Lines
+     */
+    lines: Array<SaleLine>;
+    /**
+     * Events
+     */
+    events: Array<SaleEvent>;
+    /**
+     * Amount Cents
+     */
+    amount_cents: number;
+    /**
+     * Refund Cents
+     */
+    refund_cents: number;
+    /**
+     * Revenue Cny
+     */
+    revenue_cny: number;
+    /**
+     * Cost Cny
+     */
+    cost_cny: number;
+    /**
+     * Fee Cents
+     */
+    fee_cents: number;
+    /**
+     * Shipping Cents
+     */
+    shipping_cents: number;
+    /**
+     * Profit Cny
+     */
+    profit_cny: number;
+};
+
+/**
+ * SalesItem
+ */
+export type SalesItem = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Quantity
+     */
+    quantity: number;
+    /**
+     * Price Cents
+     */
+    price_cents: number;
+};
+
+/**
+ * SalesPage
+ */
+export type SalesPage = {
+    /**
+     * Data
+     */
+    data: Array<SalePublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * SalesReport
+ */
+export type SalesReport = {
+    totals: Totals;
+    /**
+     * By Shop
+     */
+    by_shop: Array<Totals>;
+    /**
+     * By Day
+     */
+    by_day: Array<Totals>;
+    /**
+     * By Currency
+     */
+    by_currency: Array<Totals>;
+    /**
+     * Pending
+     */
+    pending: number;
+    /**
+     * Shipped
+     */
+    shipped: number;
+    /**
+     * Delivered
+     */
+    delivered: number;
+    /**
+     * Aftersales
+     */
+    aftersales: number;
+    /**
+     * Units
+     */
+    units: number;
+    /**
+     * Top Skus
+     */
+    top_skus: Array<[
+        string,
+        number
+    ]>;
 };
 
 /**
@@ -511,6 +839,14 @@ export type StockHistoryPage = {
  */
 export type StockRow = {
     /**
+     * Reserved
+     */
+    reserved: number;
+    /**
+     * Available
+     */
+    available: number;
+    /**
      * Id
      */
     id: string;
@@ -645,6 +981,44 @@ export type Token = {
 };
 
 /**
+ * Totals
+ */
+export type Totals = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Orders
+     */
+    orders?: number;
+    /**
+     * Sales
+     */
+    sales?: number;
+    /**
+     * Refunds
+     */
+    refunds?: number;
+    /**
+     * Cost
+     */
+    cost?: number;
+    /**
+     * Fees
+     */
+    fees?: number;
+    /**
+     * Shipping
+     */
+    shipping?: number;
+    /**
+     * Profit
+     */
+    profit?: number;
+};
+
+/**
  * UpdatePassword
  */
 export type UpdatePassword = {
@@ -675,6 +1049,10 @@ export type UserCreate = {
      */
     is_superuser?: boolean;
     /**
+     * Read Only
+     */
+    read_only?: boolean;
+    /**
      * Full Name
      */
     full_name?: string | null;
@@ -700,6 +1078,10 @@ export type UserPublic = {
      * Is Superuser
      */
     is_superuser?: boolean;
+    /**
+     * Read Only
+     */
+    read_only?: boolean;
     /**
      * Full Name
      */
@@ -748,6 +1130,10 @@ export type UserUpdate = {
      * Is Superuser
      */
     is_superuser?: boolean | null;
+    /**
+     * Read Only
+     */
+    read_only?: boolean | null;
     /**
      * Full Name
      */
@@ -1319,6 +1705,182 @@ export type utilsHealthCheckResponses = {
 };
 
 export type utilsHealthCheckResponse = utilsHealthCheckResponses[keyof utilsHealthCheckResponses];
+
+export type ordersDownloadTemplateData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/orders/template';
+};
+
+export type ordersDownloadTemplateResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ordersPreviewData = {
+    body: Body_orders_preview;
+    path?: never;
+    query?: never;
+    url: '/api/v1/orders/preview';
+};
+
+export type ordersPreviewErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type ordersPreviewError = ordersPreviewErrors[keyof ordersPreviewErrors];
+
+export type ordersPreviewResponses = {
+    /**
+     * Response Orders-Preview
+     *
+     * Successful Response
+     */
+    200: Array<OrderInput>;
+};
+
+export type ordersPreviewResponse = ordersPreviewResponses[keyof ordersPreviewResponses];
+
+export type ordersListOrdersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Shop Id
+         */
+        shop_id?: string | null;
+        /**
+         * Status
+         */
+        status?: string;
+        /**
+         * Q
+         */
+        q?: string;
+        /**
+         * Skip
+         */
+        skip?: number;
+    };
+    url: '/api/v1/orders/';
+};
+
+export type ordersListOrdersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type ordersListOrdersError = ordersListOrdersErrors[keyof ordersListOrdersErrors];
+
+export type ordersListOrdersResponses = {
+    /**
+     * Successful Response
+     */
+    200: SalesPage;
+};
+
+export type ordersListOrdersResponse = ordersListOrdersResponses[keyof ordersListOrdersResponses];
+
+export type ordersCreateOrdersData = {
+    body: OrderBatch;
+    path?: never;
+    query?: never;
+    url: '/api/v1/orders/';
+};
+
+export type ordersCreateOrdersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type ordersCreateOrdersError = ordersCreateOrdersErrors[keyof ordersCreateOrdersErrors];
+
+export type ordersCreateOrdersResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type ordersCreateOrdersResponse = ordersCreateOrdersResponses[keyof ordersCreateOrdersResponses];
+
+export type ordersActData = {
+    body: OrderAction;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/action';
+};
+
+export type ordersActErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type ordersActError = ordersActErrors[keyof ordersActErrors];
+
+export type ordersActResponses = {
+    /**
+     * Successful Response
+     */
+    200: SalePublic;
+};
+
+export type ordersActResponse = ordersActResponses[keyof ordersActResponses];
+
+export type ordersReportData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Start
+         */
+        start: string;
+        /**
+         * End
+         */
+        end: string;
+        /**
+         * Shop Id
+         */
+        shop_id?: string | null;
+    };
+    url: '/api/v1/orders/report';
+};
+
+export type ordersReportErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type ordersReportError = ordersReportErrors[keyof ordersReportErrors];
+
+export type ordersReportResponses = {
+    /**
+     * Successful Response
+     */
+    200: SalesReport;
+};
+
+export type ordersReportResponse = ordersReportResponses[keyof ordersReportResponses];
 
 export type shopsReadShopsData = {
     body?: never;

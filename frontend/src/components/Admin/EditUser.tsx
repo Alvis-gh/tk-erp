@@ -41,6 +41,7 @@ const formSchema = z
       .optional()
       .or(z.literal("")),
     confirm_password: z.string().optional(),
+    read_only: z.boolean().optional(),
     is_superuser: z.boolean().optional(),
     is_active: z.boolean().optional(),
   })
@@ -69,6 +70,7 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
       email: user.email,
       full_name: user.full_name ?? undefined,
       is_superuser: user.is_superuser,
+      read_only: user.read_only ?? false,
       is_active: user.is_active,
     },
   })
@@ -105,7 +107,7 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
         <Pencil />
         编辑成员
       </DropdownMenuItem>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto">
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)}>
             <DialogHeader>
@@ -188,6 +190,24 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
                       />
                     </FormControl>
                     <FormLabel className="font-normal">管理员权限</FormLabel>
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="read_only"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-3 space-y-0">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                    <FormLabel className="font-normal">
+                      只读成员（仅查看本人业务）
+                    </FormLabel>
                   </FormItem>
                 )}
               />

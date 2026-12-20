@@ -1,8 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.api.deps import check_write_access
 from app.api.routes import (
     inventory,
     login,
+    orders,
     private,
     products,
     purchases,
@@ -16,10 +18,13 @@ api_router = APIRouter()
 api_router.include_router(login.router)
 api_router.include_router(users.router)
 api_router.include_router(utils.router)
-api_router.include_router(shops.router)
-api_router.include_router(products.router)
-api_router.include_router(purchases.router)
-api_router.include_router(inventory.router)
+business = APIRouter(dependencies=[Depends(check_write_access)])
+business.include_router(orders.router)
+business.include_router(shops.router)
+business.include_router(products.router)
+business.include_router(purchases.router)
+business.include_router(inventory.router)
+api_router.include_router(business)
 
 
 if settings.FASTAPI_ENV == "development":

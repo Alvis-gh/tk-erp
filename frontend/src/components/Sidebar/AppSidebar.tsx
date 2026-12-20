@@ -1,8 +1,10 @@
 import {
+  ChartColumn,
   ClipboardList,
   LayoutDashboard,
   Package,
   Settings2,
+  ShoppingBag,
   Store,
   Users,
   Warehouse,
@@ -23,9 +25,11 @@ import { User } from "./User"
 const baseItems: Item[] = [
   { icon: LayoutDashboard, title: "工作台", path: "/" },
   { icon: Store, title: "店铺管理", path: "/shops" },
+  { icon: ShoppingBag, title: "销售订单", path: "/orders" },
   { icon: Package, title: "商品库", path: "/products" },
   { icon: ClipboardList, title: "采购管理", path: "/purchases" },
   { icon: Warehouse, title: "库存管理", path: "/inventory" },
+  { icon: ChartColumn, title: "经营报表", path: "/reports" },
 ]
 
 export function AppSidebar() {

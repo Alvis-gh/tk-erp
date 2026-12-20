@@ -40,6 +40,7 @@ const formSchema = z
       .min(1, { message: "请输入密码" })
       .min(8, { message: "密码至少需要 8 位" }),
     confirm_password: z.string().min(1, { message: "请再次输入密码" }),
+    read_only: z.boolean(),
     is_superuser: z.boolean(),
     is_active: z.boolean(),
   })
@@ -65,6 +66,7 @@ const AddUser = () => {
       password: "",
       confirm_password: "",
       is_superuser: false,
+      read_only: false,
       is_active: false,
     },
   })
@@ -94,7 +96,7 @@ const AddUser = () => {
           新增成员
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>新增成员</DialogTitle>
           <DialogDescription>填写成员信息并设置登录密码。</DialogDescription>
@@ -191,6 +193,24 @@ const AddUser = () => {
                       />
                     </FormControl>
                     <FormLabel className="font-normal">管理员权限</FormLabel>
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="read_only"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-3 space-y-0">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                    <FormLabel className="font-normal">
+                      只读成员（仅查看本人业务）
+                    </FormLabel>
                   </FormItem>
                 )}
               />

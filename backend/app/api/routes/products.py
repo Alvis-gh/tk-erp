@@ -89,7 +89,7 @@ def commit_product(session: SessionDep) -> None:
         session.rollback()
         if getattr(exc.orig, "sqlstate", None) == "23503":
             raise HTTPException(
-                409, "有采购或库存流水的 SKU 不能删除或更换编码"
+                409, "有订单、采购或库存流水的 SKU 不能删除或更换编码"
             ) from exc
         if getattr(exc.orig, "sqlstate", None) == "23505":
             raise HTTPException(409, "该账号已有相同 SKU 编码，请更换后重试") from exc

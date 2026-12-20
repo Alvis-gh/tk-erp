@@ -21,6 +21,7 @@ from app.models import (
     WarehouseInput,
     get_datetime_utc,
 )
+from app.stock import quantities
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 
@@ -66,22 +67,14 @@ def balances(
     session: SessionDep, current_user: CurrentUser, warehouse_id: uuid.UUID
 ) -> list[StockRow]:
     warehouse(session, warehouse_id)
-    totals = (
-        select(StockEntry.variant_id, func.sum(StockEntry.delta).label("quantity"))
-        .where(StockEntry.warehouse_id == warehouse_id)
-        .group_by(col(StockEntry.variant_id))
-        .subquery()
-    )
     query = (
         select(
             Variant,
             col(Product.name),
             func.coalesce(func.nullif(User.full_name, ""), User.email),
-            totals.c.quantity,
         )
         .join(Product, col(Product.id) == col(Variant.product_id))
         .join(User, col(User.id) == col(Variant.owner_id))
-        .outerjoin(totals, totals.c.variant_id == col(Variant.id))
         .order_by(col(Variant.code), col(Variant.id))
     )
     if not current_user.is_superuser:
@@ -94,6 +87,8 @@ def balances(
             Variant, col(Variant.id) == col(SafetyLevel.variant_id)
         ).where(Variant.owner_id == current_user.id)
     minima = dict(session.exec(levels).all())
+    rows = session.exec(query).all()
+    physical, held = quantities(session, warehouse_id, [v.id for v, _, _ in rows])
     return [
         StockRow(
             id=v.id,
@@ -101,11 +96,13 @@ def balances(
             code=v.code,
             spec=v.spec,
             owner_name=owner,
-            quantity=quantity or 0,
+            quantity=physical.get(v.id, 0),
+            reserved=held.get(v.id, 0),
+            available=physical.get(v.id, 0) - held.get(v.id, 0),
             minimum=minima.get(v.id, 0),
             cost_cents=v.cost_cents,
         )
-        for v, name, owner, quantity in session.exec(query)
+        for v, name, owner in rows
     ]
 
 
@@ -159,6 +156,9 @@ def move(session: SessionDep, current_user: CurrentUser, body: StockAction) -> M
         delta = -delta
     if total + delta < 0:
         raise HTTPException(409, "库存不足")
+    _, held = quantities(session, source.id, [body.variant_id])
+    if total + delta < held.get(body.variant_id, 0):
+        raise HTTPException(409, "不能动用待发货订单预占的库存")
     now = get_datetime_utc()
 
     def record(location: Warehouse, amount: int, kind: str, link: str = "") -> None:

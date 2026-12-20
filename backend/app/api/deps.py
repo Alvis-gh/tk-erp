@@ -2,7 +2,7 @@ from collections.abc import Generator
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jwt.exceptions import InvalidTokenError
 from pydantic import ValidationError
@@ -55,3 +55,12 @@ def get_current_active_superuser(current_user: CurrentUser) -> User:
             status_code=403, detail="The user doesn't have enough privileges"
         )
     return current_user
+
+
+def check_write_access(request: Request, current_user: CurrentUser) -> None:
+    if (
+        current_user.read_only
+        and not current_user.is_superuser
+        and request.method not in {"GET", "HEAD", "OPTIONS"}
+    ):
+        raise HTTPException(403, "当前账号为只读，不能修改业务数据")

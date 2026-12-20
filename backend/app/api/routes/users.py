@@ -65,6 +65,8 @@ def create_user(*, session: SessionDep, user_in: UserCreate) -> Any:
             detail="The user with this email already exists in the system.",
         )
 
+    if user_in.read_only and user_in.is_superuser:
+        raise HTTPException(422, detail="只读成员不能同时为管理员")
     user = crud.create_user(session=session, user_create=user_in)
     if settings.emails_enabled and user_in.email:
         email_data = generate_new_account_email(
@@ -211,6 +213,10 @@ def update_user(
             status_code=404,
             detail="The user with this id does not exist in the system",
         )
+    if (
+        db_user.is_superuser if user_in.is_superuser is None else user_in.is_superuser
+    ) and (db_user.read_only if user_in.read_only is None else user_in.read_only):
+        raise HTTPException(422, detail="只读成员不能同时为管理员")
     if current_user.id == user_id and (
         user_in.is_superuser is False or user_in.is_active is False
     ):

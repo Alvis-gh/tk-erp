@@ -37,6 +37,11 @@ function Layout() {
           <PageTabs />
           <main className="flex-1 p-4 md:p-7">
             <div className="mx-auto max-w-7xl">
+              {user?.read_only && (
+                <p className="mb-4 rounded-lg border bg-muted px-4 py-2 text-sm">
+                  只读模式 · 仅可查看本人业务数据，无法提交业务变更
+                </p>
+              )}
               <Outlet />
             </div>
           </main>
