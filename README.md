@@ -18,6 +18,13 @@
 - 运营人员管理自己创建的档案，管理员管理全部店铺和成员。删除成员前需先处理其店铺。这里是单一组织的两个固定角色，尚未实现多租户隔离。
 - 轻量部署关闭公开注册，管理员在成员管理中创建账号并勾选启用。邮件找回密码需要另外配置 SMTP。
 
+## 采购与入库
+
+1. 在商品库建立 SKU，进入「采购管理 → 供应商」登记供货方。普通成员只管理自己的采购资料，管理员可管理全部成员资料。供应商和商品须属于同一账号。
+2. 在「采购单」新建单据，可选择多个不同 SKU。单价默认使用商品成本，修改本次采购价不会覆盖商品档案。下单保存当时的供应商名称、商品名称、规格和成交单价。
+3. 待收货单可作废。请在全部到货并核对数量后再确认整单入库。已入库的单据不能撤销或重复收货。商品库中的库存当前只汇总已入库采购数量，尚不包含销售出库、盘点、多仓或退货。
+4. 有采购单的供应商不能删除。待收货或已入库的 SKU 不可删除或更换编码。可按单号、供应商、商品、SKU 或状态查询历史单据。
+
 ## 轻量部署
 
 在构建机安装 Docker，在运行主机安装 Docker Compose 和 OpenSSL。构建机和目标主机的架构必须匹配。若从 Apple Silicon 构建 Linux x86_64 镜像，可以使用以下命令。
@@ -58,7 +65,7 @@ uv run uvicorn app.main:app --reload --host 127.0.0.1
 
 在另一个终端从项目根目录运行 bun run dev。前端开发端口默认为 5173。更改 API 后运行 bash scripts/generate-client.sh 并检查生成的客户端差异。
 
-测试必须指向空的临时库，后端测试结束时会清空用户、商品和店铺。先对测试库执行迁移，再在 backend 运行 uv run pytest tests。前端测试在 frontend 运行 bunx playwright test，邮件测试还需要 Mailpit。可设置 PLAYWRIGHT_CHANNEL=chrome 使用本机 Chrome。
+测试必须指向空的临时库，后端测试结束时会清空采购单、供应商、用户、商品和店铺。先对测试库执行迁移，再在 backend 运行 uv run pytest tests。前端测试在 frontend 运行 bunx playwright test，邮件测试还需要 Mailpit。可设置 PLAYWRIGHT_CHANNEL=chrome 使用本机 Chrome。
 
 其余模板文档和默认 compose.yml 保留供开发参考。轻量环境请显式使用 compose.lite.yml。
 

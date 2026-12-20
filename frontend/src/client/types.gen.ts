@@ -153,6 +153,136 @@ export type ProductsPublic = {
 };
 
 /**
+ * PurchaseInput
+ */
+export type PurchaseInput = {
+    /**
+     * Supplier Id
+     */
+    supplier_id: string;
+    /**
+     * Lines
+     */
+    lines: Array<PurchaseItem>;
+    /**
+     * Notes
+     */
+    notes?: string;
+};
+
+/**
+ * PurchaseItem
+ */
+export type PurchaseItem = {
+    /**
+     * Variant Id
+     */
+    variant_id: string;
+    /**
+     * Quantity
+     */
+    quantity: number;
+    /**
+     * Price Cents
+     */
+    price_cents: number;
+};
+
+/**
+ * PurchaseLine
+ */
+export type PurchaseLine = {
+    /**
+     * Purchase Id
+     */
+    purchase_id: string;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Variant Id
+     */
+    variant_id: string | null;
+    /**
+     * Product Name
+     */
+    product_name: string;
+    /**
+     * Spec
+     */
+    spec: string;
+    /**
+     * Quantity
+     */
+    quantity: number;
+    /**
+     * Price Cents
+     */
+    price_cents: number;
+};
+
+/**
+ * PurchasePage
+ */
+export type PurchasePage = {
+    /**
+     * Data
+     */
+    data: Array<PurchasePublic>;
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Pending
+     */
+    pending: number;
+    /**
+     * Received
+     */
+    received: number;
+};
+
+/**
+ * PurchasePublic
+ */
+export type PurchasePublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Supplier Name
+     */
+    supplier_name: string;
+    /**
+     * Supplier Id
+     */
+    supplier_id: string;
+    /**
+     * Notes
+     */
+    notes: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Received At
+     */
+    received_at: string | null;
+    /**
+     * Cancelled At
+     */
+    cancelled_at: string | null;
+    /**
+     * Lines
+     */
+    lines: Array<PurchaseLine>;
+};
+
+/**
  * ShopCreate
  */
 export type ShopCreate = {
@@ -242,6 +372,122 @@ export type ShopsPublic = {
      * Count
      */
     count: number;
+};
+
+/**
+ * SkuChoice
+ */
+export type SkuChoice = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Owner Id
+     */
+    owner_id: string;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Spec
+     */
+    spec: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Cost Cents
+     */
+    cost_cents: number;
+};
+
+/**
+ * Supplier
+ */
+export type Supplier = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Contact
+     */
+    contact?: string;
+    /**
+     * Phone
+     */
+    phone?: string;
+    /**
+     * Notes
+     */
+    notes?: string;
+    /**
+     * Id
+     */
+    id?: string;
+    /**
+     * Owner Id
+     */
+    owner_id: string;
+};
+
+/**
+ * SupplierInput
+ */
+export type SupplierInput = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Contact
+     */
+    contact?: string;
+    /**
+     * Phone
+     */
+    phone?: string;
+    /**
+     * Notes
+     */
+    notes?: string;
+};
+
+/**
+ * SupplierPublic
+ */
+export type SupplierPublic = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Contact
+     */
+    contact?: string;
+    /**
+     * Phone
+     */
+    phone?: string;
+    /**
+     * Notes
+     */
+    notes?: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Owner Id
+     */
+    owner_id: string;
+    /**
+     * Owner Name
+     */
+    owner_name: string;
 };
 
 /**
@@ -470,6 +716,10 @@ export type VariantPublic = {
      * Weight G
      */
     weight_g: number;
+    /**
+     * Stock
+     */
+    stock?: number;
     /**
      * Id
      */
@@ -1177,6 +1427,224 @@ export type productsUpdateProductResponses = {
 };
 
 export type productsUpdateProductResponse = productsUpdateProductResponses[keyof productsUpdateProductResponses];
+
+export type purchasesListSuppliersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/purchases/suppliers';
+};
+
+export type purchasesListSuppliersResponses = {
+    /**
+     * Response Purchases-List Suppliers
+     *
+     * Successful Response
+     */
+    200: Array<SupplierPublic>;
+};
+
+export type purchasesListSuppliersResponse = purchasesListSuppliersResponses[keyof purchasesListSuppliersResponses];
+
+export type purchasesAddSupplierData = {
+    body: SupplierInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/purchases/suppliers';
+};
+
+export type purchasesAddSupplierErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type purchasesAddSupplierError = purchasesAddSupplierErrors[keyof purchasesAddSupplierErrors];
+
+export type purchasesAddSupplierResponses = {
+    /**
+     * Successful Response
+     */
+    200: Supplier;
+};
+
+export type purchasesAddSupplierResponse = purchasesAddSupplierResponses[keyof purchasesAddSupplierResponses];
+
+export type purchasesRemoveSupplierData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/purchases/suppliers/{id}';
+};
+
+export type purchasesRemoveSupplierErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type purchasesRemoveSupplierError = purchasesRemoveSupplierErrors[keyof purchasesRemoveSupplierErrors];
+
+export type purchasesRemoveSupplierResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type purchasesRemoveSupplierResponse = purchasesRemoveSupplierResponses[keyof purchasesRemoveSupplierResponses];
+
+export type purchasesEditSupplierData = {
+    body: SupplierInput;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/purchases/suppliers/{id}';
+};
+
+export type purchasesEditSupplierErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type purchasesEditSupplierError = purchasesEditSupplierErrors[keyof purchasesEditSupplierErrors];
+
+export type purchasesEditSupplierResponses = {
+    /**
+     * Successful Response
+     */
+    200: Supplier;
+};
+
+export type purchasesEditSupplierResponse = purchasesEditSupplierResponses[keyof purchasesEditSupplierResponses];
+
+export type purchasesListSkusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/purchases/skus';
+};
+
+export type purchasesListSkusResponses = {
+    /**
+     * Response Purchases-List Skus
+     *
+     * Successful Response
+     */
+    200: Array<SkuChoice>;
+};
+
+export type purchasesListSkusResponse = purchasesListSkusResponses[keyof purchasesListSkusResponses];
+
+export type purchasesListPurchasesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Status
+         */
+        status?: 'all' | 'pending' | 'received' | 'cancelled';
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Q
+         */
+        q?: string;
+    };
+    url: '/api/v1/purchases/';
+};
+
+export type purchasesListPurchasesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type purchasesListPurchasesError = purchasesListPurchasesErrors[keyof purchasesListPurchasesErrors];
+
+export type purchasesListPurchasesResponses = {
+    /**
+     * Successful Response
+     */
+    200: PurchasePage;
+};
+
+export type purchasesListPurchasesResponse = purchasesListPurchasesResponses[keyof purchasesListPurchasesResponses];
+
+export type purchasesCreatePurchaseData = {
+    body: PurchaseInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/purchases/';
+};
+
+export type purchasesCreatePurchaseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type purchasesCreatePurchaseError = purchasesCreatePurchaseErrors[keyof purchasesCreatePurchaseErrors];
+
+export type purchasesCreatePurchaseResponses = {
+    /**
+     * Successful Response
+     */
+    200: PurchasePublic;
+};
+
+export type purchasesCreatePurchaseResponse = purchasesCreatePurchaseResponses[keyof purchasesCreatePurchaseResponses];
+
+export type purchasesResolvePurchaseData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+        /**
+         * Action
+         */
+        action: 'receive' | 'cancel';
+    };
+    query?: never;
+    url: '/api/v1/purchases/{id}/{action}';
+};
+
+export type purchasesResolvePurchaseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type purchasesResolvePurchaseError = purchasesResolvePurchaseErrors[keyof purchasesResolvePurchaseErrors];
+
+export type purchasesResolvePurchaseResponses = {
+    /**
+     * Successful Response
+     */
+    200: PurchasePublic;
+};
+
+export type purchasesResolvePurchaseResponse = purchasesResolvePurchaseResponses[keyof purchasesResolvePurchaseResponses];
 
 export type privateCreateUserData = {
     body: PrivateUserCreate;

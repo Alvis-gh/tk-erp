@@ -1,4 +1,11 @@
-import { LayoutDashboard, Package, Settings2, Store, Users } from "lucide-react"
+import {
+  ClipboardList,
+  LayoutDashboard,
+  Package,
+  Settings2,
+  Store,
+  Users,
+} from "lucide-react"
 
 import { SidebarAppearance } from "@/components/Common/Appearance"
 import { Logo } from "@/components/Common/Logo"
@@ -16,6 +23,7 @@ const baseItems: Item[] = [
   { icon: LayoutDashboard, title: "工作台", path: "/" },
   { icon: Store, title: "店铺管理", path: "/shops" },
   { icon: Package, title: "商品库", path: "/products" },
+  { icon: ClipboardList, title: "采购管理", path: "/purchases" },
 ]
 
 export function AppSidebar() {

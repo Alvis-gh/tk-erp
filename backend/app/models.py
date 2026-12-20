@@ -214,6 +214,7 @@ class Variant(VariantBase, table=True):
 
 
 class VariantPublic(VariantBase):
+    stock: int = 0
     id: uuid.UUID
 
 
@@ -227,3 +228,93 @@ class ProductsPublic(SQLModel):
     data: list[ProductPublic]
     count: int
     sku_count: int
+
+
+class SupplierInput(SQLModel):
+    name: str = Field(min_length=1, max_length=120)
+    contact: str = Field(default="", max_length=100)
+    phone: str = Field(default="", max_length=50)
+    notes: str = Field(default="", max_length=300)
+
+    @field_validator("name", "contact", "phone", "notes", mode="before")
+    @classmethod
+    def trim(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class Supplier(SupplierInput, table=True):
+    __table_args__ = (
+        UniqueConstraint("owner_id", "name", name="uq_supplier_owner_name"),
+    )
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    owner_id: uuid.UUID = Field(foreign_key="user.id", index=True)
+
+
+class SupplierPublic(SupplierInput):
+    id: uuid.UUID
+    owner_id: uuid.UUID
+    owner_name: str
+
+
+class PurchaseItem(SQLModel):
+    variant_id: uuid.UUID
+    quantity: int = Field(ge=1, le=50000)
+    price_cents: int = Field(ge=0, le=999999999)
+
+
+class PurchaseInput(SQLModel):
+    supplier_id: uuid.UUID
+    lines: list[PurchaseItem] = Field(min_length=1, max_length=100)
+    notes: str = Field(default="", max_length=300)
+
+
+class Purchase(SQLModel, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    supplier_id: uuid.UUID = Field(foreign_key="supplier.id", index=True)
+    supplier_name: str = Field(max_length=120)
+    notes: str = Field(max_length=300)
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+    received_at: datetime | None = None
+    cancelled_at: datetime | None = None
+    lines: list[PurchaseLine] = Relationship(
+        sa_relationship_kwargs={"lazy": "selectin", "order_by": "PurchaseLine.code"}
+    )
+
+
+class PurchaseLine(SQLModel, table=True):
+    purchase_id: uuid.UUID = Field(
+        foreign_key="purchase.id", ondelete="CASCADE", primary_key=True
+    )
+    code: str = Field(max_length=64, primary_key=True)
+    variant_id: uuid.UUID | None = Field(foreign_key="variant.id", index=True)
+    product_name: str = Field(max_length=150)
+    spec: str = Field(max_length=100)
+    quantity: int
+    price_cents: int
+
+
+class PurchasePublic(SQLModel):
+    id: uuid.UUID
+    supplier_name: str
+    supplier_id: uuid.UUID
+    notes: str
+    created_at: datetime
+    received_at: datetime | None
+    cancelled_at: datetime | None
+    lines: list[PurchaseLine]
+
+
+class PurchasePage(SQLModel):
+    data: list[PurchasePublic]
+    count: int
+    pending: int
+    received: int
+
+
+class SkuChoice(SQLModel):
+    id: uuid.UUID
+    owner_id: uuid.UUID
+    code: str
+    spec: str
+    name: str
+    cost_cents: int

@@ -147,7 +147,7 @@ function Catalog() {
                     <h2 className="font-semibold break-all">{p.name}</h2>
                     <p className="text-xs text-muted-foreground break-all">
                       {p.category || "未分类"} · {p.variants.length} 个 SKU
-                      {user?.is_superuser && " · 维护人 " + p.owner_name}
+                      {user?.is_superuser && ` · 维护人 ${p.owner_name}`}
                     </p>
                   </div>
                   <div className="flex">
@@ -182,7 +182,7 @@ function Catalog() {
                   {p.variants.map((v) => (
                     <div
                       key={v.id}
-                      className="grid grid-cols-2 sm:grid-cols-[2fr_2fr_1fr_1fr] gap-2 py-3 text-sm items-center"
+                      className="grid grid-cols-2 sm:grid-cols-[2fr_2fr_1fr_1fr_1fr] gap-2 py-3 text-sm items-center"
                     >
                       <span className="font-mono break-all">{v.code}</span>
                       <span className="break-all">{v.spec}</span>
@@ -194,6 +194,9 @@ function Catalog() {
                       </span>
                       <span className="tabular-nums sm:text-right">
                         {v.weight_g} g
+                      </span>
+                      <span className="tabular-nums sm:text-right text-teal-700 dark:text-teal-300">
+                        库存 {v.stock ?? 0}
                       </span>
                     </div>
                   ))}

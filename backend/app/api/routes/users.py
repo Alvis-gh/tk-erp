@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.security import get_password_hash, verify_password
 from app.models import (
     Message,
+    Supplier,
     UpdatePassword,
     User,
     UserCreate,
@@ -137,6 +138,10 @@ def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
         raise HTTPException(
             status_code=403, detail="Super users are not allowed to delete themselves"
         )
+    if session.exec(
+        select(Supplier.id).where(Supplier.owner_id == current_user.id)
+    ).first():
+        raise HTTPException(409, detail="该成员名下有供应商或采购记录，请先停用账号")
     if current_user.products:
         raise HTTPException(status_code=409, detail="请先处理名下的商品")
     if current_user.shops:
@@ -237,6 +242,8 @@ def delete_user(
         raise HTTPException(
             status_code=403, detail="Super users are not allowed to delete themselves"
         )
+    if session.exec(select(Supplier.id).where(Supplier.owner_id == user.id)).first():
+        raise HTTPException(409, detail="该成员名下有供应商或采购记录，请先停用账号")
     if user.products:
         raise HTTPException(status_code=409, detail="请先处理名下的商品")
     if user.shops:

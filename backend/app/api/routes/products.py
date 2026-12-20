@@ -12,6 +12,8 @@ from app.models import (
     ProductInput,
     ProductPublic,
     ProductsPublic,
+    Purchase,
+    PurchaseLine,
     Variant,
 )
 
@@ -58,10 +60,41 @@ def read_products(
         .limit(limit)
     ).all()
     return ProductsPublic(
-        data=[ProductPublic.model_validate(row) for row in rows],
+        data=with_stock(session, list(rows)),
         count=count,
         sku_count=sku_count,
     )
+
+
+def with_stock(session: SessionDep, rows: list[Product]) -> list[ProductPublic]:
+    products = [ProductPublic.model_validate(row) for row in rows]
+    variants = {v.id: v for p in products for v in p.variants}
+    if variants:
+        totals = session.exec(
+            select(PurchaseLine.variant_id, func.sum(PurchaseLine.quantity))
+            .join(Purchase, col(Purchase.id) == col(PurchaseLine.purchase_id))
+            .where(
+                col(Purchase.received_at).is_not(None),
+                col(PurchaseLine.variant_id).in_(variants),
+            )
+            .group_by(col(PurchaseLine.variant_id))
+        )
+        for variant_id, total in totals:
+            if variant_id is not None:
+                variants[variant_id].stock = int(total)
+    return products
+
+
+def commit_product(session: SessionDep) -> None:
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        if getattr(exc.orig, "sqlstate", None) == "23503":
+            raise HTTPException(409, "有采购记录的 SKU 不能删除或更换编码") from exc
+        if getattr(exc.orig, "sqlstate", None) == "23505":
+            raise HTTPException(409, "该账号已有相同 SKU 编码，请更换后重试") from exc
+        raise
 
 
 def owned(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> Product:
@@ -89,15 +122,9 @@ def save(session: SessionDep, product: Product, body: ProductInput) -> ProductPu
         variants.append(variant)
     product.variants = variants
     session.add(product)
-    try:
-        session.commit()
-    except IntegrityError as exc:
-        session.rollback()
-        if getattr(exc.orig, "sqlstate", None) == "23505":
-            raise HTTPException(409, "该账号已有相同 SKU 编码，请更换后重试") from exc
-        raise
+    commit_product(session)
     session.refresh(product)
-    return ProductPublic.model_validate(product)
+    return with_stock(session, [product])[0]
 
 
 @router.post("/")
@@ -119,5 +146,5 @@ def delete_product(
     session: SessionDep, current_user: CurrentUser, id: uuid.UUID
 ) -> Message:
     session.delete(owned(session, current_user, id))
-    session.commit()
+    commit_product(session)
     return Message(message="商品已删除")

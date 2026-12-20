@@ -30,6 +30,7 @@ const pages = {
   "/": "工作台",
   "/shops": "店铺管理",
   "/products": "商品库",
+  "/purchases": "采购管理",
   "/admin": "成员管理",
   "/settings": "账号设置",
 } as const
