@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import useAuth from "@/hooks/useAuth"
+import { useWarehouses, warehouseSelect } from "@/hooks/useWarehouses"
 import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/purchases")({
@@ -35,7 +36,7 @@ const states = {
 type Status = keyof typeof states
 type Action =
   | { order: PurchaseInput }
-  | { id: string; action: "cancel" | "receive" }
+  | { id: string; action: "cancel" | "receive"; warehouse_id?: string }
   | { remove: string }
   | { supplier: SupplierInput; id?: string }
 const sum = (o: PurchasePublic) =>
@@ -47,6 +48,10 @@ const number = (o: PurchasePublic) => o.id.slice(0, 8).toUpperCase()
 function Purchases() {
   const { user } = useAuth()
   const cache = useQueryClient()
+  const warehouses = useWarehouses()
+  const [destinations, setDestinations] = useState<Record<string, string>>({})
+  const destination = (id: string) =>
+    destinations[id] ?? warehouses.data?.[0]?.id
   const [directory, setDirectory] = useState(false)
   const [editor, setEditor] = useState<"order" | "supplier" | SupplierPublic>()
   const [status, setStatus] = useState<Status>("all")
@@ -75,7 +80,10 @@ function Purchases() {
     mutationFn: async (a: Action) => {
       if ("order" in a) await api.createPurchase({ body: a.order })
       else if ("action" in a)
-        await api.resolvePurchase({ path: { id: a.id, action: a.action } })
+        await api.resolvePurchase({
+          path: { id: a.id, action: a.action },
+          query: { warehouse_id: a.warehouse_id },
+        })
       else if ("remove" in a)
         await api.removeSupplier({ path: { id: a.remove } })
       else if (a.id)
@@ -110,7 +118,7 @@ function Purchases() {
     onError: handleError.bind(toast.error),
     onSettled: async () => {
       await Promise.all(
-        ["suppliers", "purchases", "products"].map((key) =>
+        ["suppliers", "purchases", "products", "inventory"].map((key) =>
           cache.invalidateQueries({ queryKey: [key] }),
         ),
       )
@@ -118,12 +126,18 @@ function Purchases() {
   })
   const busy = change.isPending
   function resolve(o: PurchasePublic, action: "cancel" | "receive") {
+    const target = warehouses.data?.find((w) => w.id === destination(o.id))
+    if (action === "receive" && !target) return toast.error("请先选择入库仓库")
     const text =
       action === "receive"
-        ? "确认整单入库？请先核对全部实收数量，入库后无法撤销。"
+        ? `确认整单入库到「${target?.name}」？请先核对全部实收数量，入库后无法撤销。`
         : "确定作废采购单？作废后无法收货。"
     if (confirm(`${o.supplier_name} · ${number(o)} · ${yuan(sum(o))}\n${text}`))
-      change.mutate({ action, id: o.id })
+      change.mutate({
+        action,
+        id: o.id,
+        warehouse_id: action === "receive" ? target?.id : undefined,
+      })
   }
   const editing = typeof editor === "object" ? editor : undefined
   const needSupplier = !list.length
@@ -344,7 +358,39 @@ function Purchases() {
                       <strong className="text-base">{yuan(sum(o))}</strong>
                     </span>
                     {state === "pending" ? (
-                      <div className="ml-auto flex gap-2">
+                      <div className="ml-auto flex flex-wrap gap-2 items-center">
+                        {warehouses.isError ? (
+                          <Button
+                            size="sm"
+                            onClick={() => warehouses.refetch()}
+                          >
+                            重试加载仓库
+                          </Button>
+                        ) : (
+                          <label
+                            className="flex items-center gap-2"
+                            htmlFor={`dest${o.id}`}
+                          >
+                            入库仓
+                            <select
+                              id={`dest${o.id}`}
+                              className={`${warehouseSelect} max-w-40`}
+                              value={destination(o.id) ?? ""}
+                              onChange={(e) =>
+                                setDestinations({
+                                  ...destinations,
+                                  [o.id]: e.target.value,
+                                })
+                              }
+                            >
+                              {warehouses.data?.map((w) => (
+                                <option key={w.id} value={w.id}>
+                                  {w.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
                         <Button
                           size="sm"
                           variant="ghost"
@@ -355,7 +401,7 @@ function Purchases() {
                         </Button>
                         <Button
                           size="sm"
-                          disabled={busy}
+                          disabled={busy || !destination(o.id)}
                           onClick={() => resolve(o, "receive")}
                         >
                           确认入库
@@ -364,7 +410,10 @@ function Purchases() {
                     ) : (
                       <span className="ml-auto text-muted-foreground text-xs">
                         {date(o.received_at || o.cancelled_at || o.created_at)}{" "}
-                        {states[state]}
+                        {states[state]}{" "}
+                        {o.warehouse_id &&
+                          warehouses.data?.find((w) => w.id === o.warehouse_id)
+                            ?.name}
                       </span>
                     )}
                   </footer>

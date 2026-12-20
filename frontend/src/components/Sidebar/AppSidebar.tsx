@@ -5,6 +5,7 @@ import {
   Settings2,
   Store,
   Users,
+  Warehouse,
 } from "lucide-react"
 
 import { SidebarAppearance } from "@/components/Common/Appearance"
@@ -24,6 +25,7 @@ const baseItems: Item[] = [
   { icon: Store, title: "店铺管理", path: "/shops" },
   { icon: Package, title: "商品库", path: "/products" },
   { icon: ClipboardList, title: "采购管理", path: "/purchases" },
+  { icon: Warehouse, title: "库存管理", path: "/inventory" },
 ]
 
 export function AppSidebar() {

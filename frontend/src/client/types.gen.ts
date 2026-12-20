@@ -249,6 +249,10 @@ export type PurchasePage = {
  */
 export type PurchasePublic = {
     /**
+     * Warehouse Id
+     */
+    warehouse_id: string | null;
+    /**
      * Id
      */
     id: string;
@@ -402,6 +406,142 @@ export type SkuChoice = {
      * Cost Cents
      */
     cost_cents: number;
+};
+
+/**
+ * StockAction
+ */
+export type StockAction = {
+    /**
+     * Reference
+     */
+    reference: string;
+    /**
+     * Variant Id
+     */
+    variant_id: string;
+    /**
+     * Warehouse Id
+     */
+    warehouse_id: string;
+    /**
+     * Destination Id
+     */
+    destination_id?: string | null;
+    /**
+     * Kind
+     */
+    kind: 'in' | 'out' | 'transfer' | 'count';
+    /**
+     * Quantity
+     */
+    quantity: number;
+    /**
+     * Expected
+     */
+    expected: number;
+    /**
+     * Notes
+     */
+    notes?: string;
+};
+
+/**
+ * StockHistory
+ */
+export type StockHistory = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Reference
+     */
+    reference: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Spec
+     */
+    spec: string;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Delta
+     */
+    delta: number;
+    /**
+     * Notes
+     */
+    notes: string;
+    /**
+     * Actor
+     */
+    actor: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * StockHistoryPage
+ */
+export type StockHistoryPage = {
+    /**
+     * Data
+     */
+    data: Array<StockHistory>;
+    /**
+     * More
+     */
+    more: boolean;
+};
+
+/**
+ * StockRow
+ */
+export type StockRow = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Spec
+     */
+    spec: string;
+    /**
+     * Owner Name
+     */
+    owner_name: string;
+    /**
+     * Quantity
+     */
+    quantity: number;
+    /**
+     * Cost Cents
+     */
+    cost_cents: number;
+    /**
+     * Minimum
+     */
+    minimum: number;
 };
 
 /**
@@ -724,6 +864,30 @@ export type VariantPublic = {
      * Id
      */
     id: string;
+};
+
+/**
+ * Warehouse
+ */
+export type Warehouse = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Id
+     */
+    id?: string;
+};
+
+/**
+ * WarehouseInput
+ */
+export type WarehouseInput = {
+    /**
+     * Name
+     */
+    name: string;
 };
 
 export type loginLoginAccessTokenData = {
@@ -1624,7 +1788,12 @@ export type purchasesResolvePurchaseData = {
          */
         action: 'receive' | 'cancel';
     };
-    query?: never;
+    query?: {
+        /**
+         * Warehouse Id
+         */
+        warehouse_id?: string;
+    };
     url: '/api/v1/purchases/{id}/{action}';
 };
 
@@ -1645,6 +1814,189 @@ export type purchasesResolvePurchaseResponses = {
 };
 
 export type purchasesResolvePurchaseResponse = purchasesResolvePurchaseResponses[keyof purchasesResolvePurchaseResponses];
+
+export type inventoryWarehousesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/inventory/warehouses';
+};
+
+export type inventoryWarehousesResponses = {
+    /**
+     * Response Inventory-Warehouses
+     *
+     * Successful Response
+     */
+    200: Array<Warehouse>;
+};
+
+export type inventoryWarehousesResponse = inventoryWarehousesResponses[keyof inventoryWarehousesResponses];
+
+export type inventorySaveWarehouseData = {
+    body: WarehouseInput;
+    path?: never;
+    query?: {
+        /**
+         * Id
+         */
+        id?: string | null;
+    };
+    url: '/api/v1/inventory/warehouses';
+};
+
+export type inventorySaveWarehouseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type inventorySaveWarehouseError = inventorySaveWarehouseErrors[keyof inventorySaveWarehouseErrors];
+
+export type inventorySaveWarehouseResponses = {
+    /**
+     * Successful Response
+     */
+    200: Warehouse;
+};
+
+export type inventorySaveWarehouseResponse = inventorySaveWarehouseResponses[keyof inventorySaveWarehouseResponses];
+
+export type inventoryBalancesData = {
+    body?: never;
+    path: {
+        /**
+         * Warehouse Id
+         */
+        warehouse_id: string;
+    };
+    query?: never;
+    url: '/api/v1/inventory/{warehouse_id}/stock';
+};
+
+export type inventoryBalancesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type inventoryBalancesError = inventoryBalancesErrors[keyof inventoryBalancesErrors];
+
+export type inventoryBalancesResponses = {
+    /**
+     * Response Inventory-Balances
+     *
+     * Successful Response
+     */
+    200: Array<StockRow>;
+};
+
+export type inventoryBalancesResponse = inventoryBalancesResponses[keyof inventoryBalancesResponses];
+
+export type inventorySetMinimumData = {
+    body?: never;
+    path: {
+        /**
+         * Warehouse Id
+         */
+        warehouse_id: string;
+        /**
+         * Variant Id
+         */
+        variant_id: string;
+    };
+    query: {
+        /**
+         * Minimum
+         */
+        minimum: number;
+    };
+    url: '/api/v1/inventory/{warehouse_id}/minimum/{variant_id}';
+};
+
+export type inventorySetMinimumErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type inventorySetMinimumError = inventorySetMinimumErrors[keyof inventorySetMinimumErrors];
+
+export type inventorySetMinimumResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type inventorySetMinimumResponse = inventorySetMinimumResponses[keyof inventorySetMinimumResponses];
+
+export type inventoryMoveData = {
+    body: StockAction;
+    path?: never;
+    query?: never;
+    url: '/api/v1/inventory/movements';
+};
+
+export type inventoryMoveErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type inventoryMoveError = inventoryMoveErrors[keyof inventoryMoveErrors];
+
+export type inventoryMoveResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type inventoryMoveResponse = inventoryMoveResponses[keyof inventoryMoveResponses];
+
+export type inventoryHistoryData = {
+    body?: never;
+    path: {
+        /**
+         * Warehouse Id
+         */
+        warehouse_id: string;
+    };
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Q
+         */
+        q?: string;
+    };
+    url: '/api/v1/inventory/{warehouse_id}/history';
+};
+
+export type inventoryHistoryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type inventoryHistoryError = inventoryHistoryErrors[keyof inventoryHistoryErrors];
+
+export type inventoryHistoryResponses = {
+    /**
+     * Successful Response
+     */
+    200: StockHistoryPage;
+};
+
+export type inventoryHistoryResponse = inventoryHistoryResponses[keyof inventoryHistoryResponses];
 
 export type privateCreateUserData = {
     body: PrivateUserCreate;

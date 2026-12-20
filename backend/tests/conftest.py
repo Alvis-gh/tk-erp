@@ -7,7 +7,16 @@ from sqlmodel import Session, delete
 from app.core.config import settings
 from app.core.db import engine, init_db
 from app.main import app
-from app.models import Product, Purchase, Shop, Supplier, User
+from app.models import (
+    DEFAULT_WAREHOUSE,
+    Product,
+    Purchase,
+    Shop,
+    StockEntry,
+    Supplier,
+    User,
+    Warehouse,
+)
 from tests.utils.user import authentication_token_from_email
 from tests.utils.utils import get_superuser_token_headers
 
@@ -17,9 +26,11 @@ def db() -> Generator[Session]:
     with Session(engine) as session:
         init_db(session)
         yield session
+        session.exec(delete(StockEntry))
         session.exec(delete(Purchase))
         session.exec(delete(Supplier))
         session.exec(delete(Product))
+        session.exec(delete(Warehouse).where(Warehouse.id != DEFAULT_WAREHOUSE))
         statement = delete(Shop)
         session.execute(statement)
         statement = delete(User)

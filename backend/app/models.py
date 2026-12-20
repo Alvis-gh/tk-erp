@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from typing import Literal
 
 from pydantic import EmailStr, ValidationInfo, field_validator
 from sqlalchemy import UniqueConstraint
@@ -269,6 +270,7 @@ class PurchaseInput(SQLModel):
 
 
 class Purchase(SQLModel, table=True):
+    warehouse_id: uuid.UUID | None = Field(default=None, foreign_key="warehouse.id")
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     supplier_id: uuid.UUID = Field(foreign_key="supplier.id", index=True)
     supplier_name: str = Field(max_length=120)
@@ -294,6 +296,7 @@ class PurchaseLine(SQLModel, table=True):
 
 
 class PurchasePublic(SQLModel):
+    warehouse_id: uuid.UUID | None
     id: uuid.UUID
     supplier_name: str
     supplier_id: uuid.UUID
@@ -318,3 +321,87 @@ class SkuChoice(SQLModel):
     spec: str
     name: str
     cost_cents: int
+
+
+DEFAULT_WAREHOUSE = uuid.UUID("00000000-0000-4000-8000-000000000001")
+
+
+class WarehouseInput(SQLModel):
+    name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def trim(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class Warehouse(WarehouseInput, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    name: str = Field(unique=True, max_length=80)
+
+
+class StockEntry(SQLModel, table=True):
+    __table_args__ = (
+        UniqueConstraint(
+            "reference", "variant_id", "warehouse_id", name="uq_stock_event"
+        ),
+    )
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    warehouse_id: uuid.UUID = Field(foreign_key="warehouse.id", index=True)
+    variant_id: uuid.UUID = Field(foreign_key="variant.id", index=True)
+    reference: uuid.UUID
+    kind: str = Field(max_length=20)
+    delta: int
+    notes: str = Field(max_length=300, default="")
+    actor_id: uuid.UUID | None = Field(
+        default=None, foreign_key="user.id", ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class SafetyLevel(SQLModel, table=True):
+    warehouse_id: uuid.UUID = Field(foreign_key="warehouse.id", primary_key=True)
+    variant_id: uuid.UUID = Field(
+        foreign_key="variant.id", ondelete="CASCADE", primary_key=True
+    )
+    minimum: int
+
+
+class StockAction(SQLModel):
+    reference: uuid.UUID
+    variant_id: uuid.UUID
+    warehouse_id: uuid.UUID
+    destination_id: uuid.UUID | None = None
+    kind: Literal["in", "out", "transfer", "count"]
+    quantity: int = Field(ge=0, le=1000000000)
+    expected: int = Field(ge=0)
+    notes: str = Field(default="", max_length=300)
+
+
+class StockRow(SQLModel):
+    id: uuid.UUID
+    name: str
+    code: str
+    spec: str
+    owner_name: str
+    quantity: int
+    cost_cents: int
+    minimum: int
+
+
+class StockHistory(SQLModel):
+    id: uuid.UUID
+    reference: uuid.UUID
+    name: str
+    spec: str
+    code: str
+    kind: str
+    delta: int
+    notes: str
+    actor: str
+    created_at: datetime
+
+
+class StockHistoryPage(SQLModel):
+    data: list[StockHistory]
+    more: bool

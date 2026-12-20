@@ -8,6 +8,7 @@ from sqlmodel import col, func, or_, select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.models import (
+    DEFAULT_WAREHOUSE,
     Message,
     Product,
     Purchase,
@@ -16,11 +17,13 @@ from app.models import (
     PurchasePage,
     PurchasePublic,
     SkuChoice,
+    StockEntry,
     Supplier,
     SupplierInput,
     SupplierPublic,
     User,
     Variant,
+    Warehouse,
     get_datetime_utc,
 )
 
@@ -210,6 +213,7 @@ def resolve_purchase(
     current_user: CurrentUser,
     id: uuid.UUID,
     action: Literal["receive", "cancel"],
+    warehouse_id: uuid.UUID = DEFAULT_WAREHOUSE,
 ) -> PurchasePublic:
     query = (
         select(Purchase)
@@ -224,7 +228,35 @@ def resolve_purchase(
     if order.received_at or order.cancelled_at:
         raise HTTPException(409, "该采购单已处理，请刷新列表")
     if action == "receive":
+        if not session.get(Warehouse, warehouse_id):
+            raise HTTPException(404, "仓库不存在")
+        # Stock mutations serialize on the SKU; lock multi-line receipts in ID order.
+        ids = [line.variant_id for line in order.lines if line.variant_id is not None]
+        locked = session.exec(
+            select(Variant.id)
+            .where(col(Variant.id).in_(ids))
+            .order_by(col(Variant.id))
+            .with_for_update()
+        ).all()
+        if not ids or len(locked) != len(order.lines):
+            raise HTTPException(409, "采购明细缺少有效 SKU")
         order.received_at = get_datetime_utc()
+        order.warehouse_id = warehouse_id
+        for line in order.lines:
+            if line.variant_id is None:
+                raise HTTPException(409, "采购明细缺少有效 SKU")
+            session.add(
+                StockEntry(
+                    warehouse_id=warehouse_id,
+                    variant_id=line.variant_id,
+                    reference=order.id,
+                    kind="purchase",
+                    delta=line.quantity,
+                    notes=order.supplier_name,
+                    actor_id=current_user.id,
+                    created_at=order.received_at,
+                )
+            )
     else:
         order.cancelled_at = get_datetime_utc()
         for line in order.lines:

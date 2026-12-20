@@ -16,6 +16,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
+import { Route as LayoutInventoryRouteImport } from './routes/_layout/inventory'
 import { Route as LayoutProductsRouteImport } from './routes/_layout/products'
 import { Route as LayoutPurchasesRouteImport } from './routes/_layout/purchases'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
@@ -55,6 +56,11 @@ const LayoutAdminRoute = LayoutAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutInventoryRoute = LayoutInventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutProductsRoute = LayoutProductsRouteImport.update({
   id: '/products',
   path: '/products',
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
+  '/inventory': typeof LayoutInventoryRoute
   '/products': typeof LayoutProductsRoute
   '/purchases': typeof LayoutPurchasesRoute
   '/settings': typeof LayoutSettingsRoute
@@ -94,6 +101,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
+  '/inventory': typeof LayoutInventoryRoute
   '/products': typeof LayoutProductsRoute
   '/purchases': typeof LayoutPurchasesRoute
   '/settings': typeof LayoutSettingsRoute
@@ -108,6 +116,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/_layout/admin': typeof LayoutAdminRoute
+  '/_layout/inventory': typeof LayoutInventoryRoute
   '/_layout/products': typeof LayoutProductsRoute
   '/_layout/purchases': typeof LayoutPurchasesRoute
   '/_layout/settings': typeof LayoutSettingsRoute
@@ -123,6 +132,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/admin'
+    | '/inventory'
     | '/products'
     | '/purchases'
     | '/settings'
@@ -134,6 +144,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/admin'
+    | '/inventory'
     | '/products'
     | '/purchases'
     | '/settings'
@@ -147,6 +158,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/_layout/admin'
+    | '/_layout/inventory'
     | '/_layout/products'
     | '/_layout/purchases'
     | '/_layout/settings'
@@ -213,6 +225,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAdminRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/inventory': {
+      id: '/_layout/inventory'
+      path: '/inventory'
+      fullPath: '/inventory'
+      preLoaderRoute: typeof LayoutInventoryRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/products': {
       id: '/_layout/products'
       path: '/products'
@@ -246,6 +265,7 @@ declare module '@tanstack/react-router' {
 
 interface LayoutRouteChildren {
   LayoutAdminRoute: typeof LayoutAdminRoute
+  LayoutInventoryRoute: typeof LayoutInventoryRoute
   LayoutProductsRoute: typeof LayoutProductsRoute
   LayoutPurchasesRoute: typeof LayoutPurchasesRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
@@ -255,6 +275,7 @@ interface LayoutRouteChildren {
 
 const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutAdminRoute: LayoutAdminRoute,
+  LayoutInventoryRoute: LayoutInventoryRoute,
   LayoutProductsRoute: LayoutProductsRoute,
   LayoutPurchasesRoute: LayoutPurchasesRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,

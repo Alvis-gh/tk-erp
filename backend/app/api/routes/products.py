@@ -12,8 +12,7 @@ from app.models import (
     ProductInput,
     ProductPublic,
     ProductsPublic,
-    Purchase,
-    PurchaseLine,
+    StockEntry,
     Variant,
 )
 
@@ -71,13 +70,11 @@ def with_stock(session: SessionDep, rows: list[Product]) -> list[ProductPublic]:
     variants = {v.id: v for p in products for v in p.variants}
     if variants:
         totals = session.exec(
-            select(PurchaseLine.variant_id, func.sum(PurchaseLine.quantity))
-            .join(Purchase, col(Purchase.id) == col(PurchaseLine.purchase_id))
+            select(StockEntry.variant_id, func.sum(StockEntry.delta))
             .where(
-                col(Purchase.received_at).is_not(None),
-                col(PurchaseLine.variant_id).in_(variants),
+                col(StockEntry.variant_id).in_(variants),
             )
-            .group_by(col(PurchaseLine.variant_id))
+            .group_by(col(StockEntry.variant_id))
         )
         for variant_id, total in totals:
             if variant_id is not None:
@@ -91,7 +88,9 @@ def commit_product(session: SessionDep) -> None:
     except IntegrityError as exc:
         session.rollback()
         if getattr(exc.orig, "sqlstate", None) == "23503":
-            raise HTTPException(409, "有采购记录的 SKU 不能删除或更换编码") from exc
+            raise HTTPException(
+                409, "有采购或库存流水的 SKU 不能删除或更换编码"
+            ) from exc
         if getattr(exc.orig, "sqlstate", None) == "23505":
             raise HTTPException(409, "该账号已有相同 SKU 编码，请更换后重试") from exc
         raise
