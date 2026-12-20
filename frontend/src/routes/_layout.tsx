@@ -7,7 +7,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
-import { isLoggedIn } from "@/hooks/useAuth"
+import useAuth, { isLoggedIn } from "@/hooks/useAuth"
 
 export const Route = createFileRoute("/_layout")({
   component: Layout,
@@ -20,24 +20,29 @@ export const Route = createFileRoute("/_layout")({
   },
 })
 
+import { PageTabs, Workspace, WorkspaceTools } from "@/components/Workspace"
+
 function Layout() {
+  const { user } = useAuth()
+
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4">
-          <SidebarTrigger className="-ml-1 text-muted-foreground" />
-          <span className="border-l pl-4 text-sm text-muted-foreground">
-            跨境电商工作区
-          </span>
-        </header>
-        <main className="flex-1 p-6 md:p-8">
-          <div className="mx-auto max-w-7xl">
-            <Outlet />
-          </div>
-        </main>
-        <Footer />
-      </SidebarInset>
-    </SidebarProvider>
+    <Workspace key={user?.id}>
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset className="min-w-0 bg-slate-50 dark:bg-zinc-950">
+          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
+            <SidebarTrigger className="-ml-1 text-muted-foreground" />
+            <WorkspaceTools />
+          </header>
+          <PageTabs />
+          <main className="flex-1 p-4 md:p-7">
+            <div className="mx-auto max-w-7xl">
+              <Outlet />
+            </div>
+          </main>
+          <Footer />
+        </SidebarInset>
+      </SidebarProvider>
+    </Workspace>
   )
 }

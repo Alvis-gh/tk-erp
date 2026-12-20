@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Plus, Store } from "lucide-react"
+import { Plus } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { type ShopCreate, type ShopPublic, ShopsService } from "@/client"
@@ -19,23 +19,16 @@ export const Route = createFileRoute("/_layout/shops")({
   component: Shops,
   head: () => ({ meta: [{ title: "店铺管理 · TK-ERP" }] }),
 })
-const size = 15
+
+import { ShopTable } from "@/components/ShopTable"
+import { useDirectoryContext } from "@/components/Workspace"
+
 function Shops() {
-  const [page, setPage] = useState(0)
+  const { current, visible, result, select, user } = useDirectoryContext()
   const [editing, setEditing] = useState<ShopPublic | null | undefined>(
     undefined,
   )
   const cache = useQueryClient()
-  const result = useQuery({
-    queryKey: ["shops", page],
-    queryFn: async () =>
-      (
-        await ShopsService.readShops({
-          query: { skip: page * size, limit: size },
-        })
-      ).data,
-  })
-  const rows = result.data?.data ?? []
   const change = useMutation({
     mutationFn: async (
       action: { body: ShopCreate; id?: string } | { remove: string },
@@ -51,8 +44,11 @@ function Shops() {
     },
     onSuccess: (_, action) => {
       setEditing(undefined)
-      if ("remove" in action && rows.length === 1 && page > 0) setPage(page - 1)
-      if ("body" in action && !action.id) setPage(0)
+      if (
+        ("remove" in action && action.remove === current?.id) ||
+        ("body" in action && !action.id)
+      )
+        select("")
       cache.invalidateQueries({ queryKey: ["shops"] })
       toast.success("remove" in action ? "已删除店铺档案" : "店铺档案已保存")
     },
@@ -64,7 +60,7 @@ function Shops() {
         <div>
           <h1 className="text-2xl font-bold">店铺管理</h1>
           <p className="text-muted-foreground mt-2 text-sm">
-            共 {result.data?.count ?? "—"} 家店铺 · 仅管理本地档案
+            共 {result.isPending ? "—" : visible.length} 家店铺 · 仅管理本地档案
           </p>
         </div>
         <Button onClick={() => setEditing(null)}>
@@ -72,97 +68,20 @@ function Shops() {
           新增店铺
         </Button>
       </div>
-      <div className="rounded-xl border bg-card overflow-x-auto">
-        {result.isPending ? (
-          <p className="p-8">正在加载…</p>
-        ) : result.isError ? (
-          <Button onClick={() => result.refetch()}>加载失败，点击重试</Button>
-        ) : !rows.length ? (
-          <div className="text-center py-20">
-            <Store className="mx-auto mb-4 text-teal-600" size={36} />
-            <h2 className="font-semibold">还没有店铺档案</h2>
-            <p className="text-muted-foreground mt-2 text-sm">
-              点击「新增店铺」，登记第一家 TikTok Shop。
-            </p>
-          </div>
-        ) : (
-          <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead className="bg-muted text-muted-foreground">
-              <tr>
-                {[
-                  "店铺名称",
-                  "市场",
-                  "店铺编号",
-                  "平台授权",
-                  "备注",
-                  "操作",
-                ].map((x) => (
-                  <th className="p-4 font-medium" key={x}>
-                    {x}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr className="border-t" key={row.id}>
-                  <td className="p-4 font-medium">{row.name}</td>
-                  <td className="p-4">{row.market}</td>
-                  <td className="p-4 font-mono">{row.shop_code}</td>
-                  <td className="p-4">
-                    <span className="rounded-full bg-amber-100 text-amber-900 px-2 py-1 text-xs">
-                      未授权
-                    </span>
-                  </td>
-                  <td className="p-4 max-w-52 truncate" title={row.notes ?? ""}>
-                    {row.notes || "—"}
-                  </td>
-                  <td>
-                    <Button variant="ghost" onClick={() => setEditing(row)}>
-                      编辑
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="text-destructive"
-                      disabled={change.isPending}
-                      onClick={() => {
-                        if (
-                          confirm(
-                            "确认删除「" +
-                              row.name +
-                              "」的本地档案？此操作无法撤销。",
-                          )
-                        )
-                          change.mutate({ remove: row.id })
-                      }}
-                    >
-                      删除
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-      {(page > 0 || (result.data?.count ?? 0) > size) && (
-        <div className="flex justify-end items-center gap-4">
-          <Button
-            variant="outline"
-            disabled={!page}
-            onClick={() => setPage(page - 1)}
-          >
-            上一页
-          </Button>
-          第 {page + 1} 页
-          <Button
-            variant="outline"
-            disabled={(page + 1) * size >= (result.data?.count ?? 0)}
-            onClick={() => setPage(page + 1)}
-          >
-            下一页
-          </Button>
-        </div>
+      {result.isPending ? (
+        <p>正在加载…</p>
+      ) : result.isError ? (
+        <Button onClick={() => result.refetch()}>加载失败，点击重试</Button>
+      ) : (
+        <ShopTable
+          key={user?.id + ":" + (current?.id ?? "all")}
+          edit={setEditing}
+          busy={change.isPending}
+          remove={(row) => {
+            if (confirm(`确认删除「${row.name}」的本地档案？此操作无法撤销。`))
+              change.mutate({ remove: row.id })
+          }}
+        />
       )}
       <Dialog
         open={editing !== undefined}

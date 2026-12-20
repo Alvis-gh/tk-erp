@@ -131,3 +131,29 @@
   --sidebar: #f6f9fa;
 }
 [data-slot="sidebar-menu-button"] { min-height: 2.6rem; font-weight: 500; }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 2px 5px rgb(15 23 42 / 3%);
+}
+:root:not(.dark) {
+  --foreground: #172438;
+  --muted-foreground: #5e6d82;
+  --border: #e1e7ee;
+  --sidebar: #fff;
+}
+.dark {
+  --sidebar: #18181b;
+  --sidebar-accent: #134e4a;
+  --sidebar-accent-foreground: #99f6e4;
+  --primary: #5eead4;
+  --primary-foreground: #083c39;
+}
+[data-slot="sidebar-content"] [data-slot="sidebar-menu-button"] {gap: 12px;}
+[data-slot="sidebar-menu-button"][data-active="true"] {font-weight: 650;}
+[data-slot="sidebar-group-label"] {letter-spacing: .08em; margin-bottom: 5px;}
+[data-slot="sidebar-footer"] {border-top: 1px solid var(--border);}
+[data-slot="sidebar-wrapper"] {max-width:100vw;}
+[data-slot="sidebar-inset"] {overflow-wrap:anywhere;}

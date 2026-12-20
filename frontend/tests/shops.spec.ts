@@ -20,3 +20,73 @@ test("登记、修改并删除店铺档案", async ({ page }) => {
   await row.getByText("删除").click()
   await expect(row).toHaveCount(0)
 })
+
+test("店铺切换、市场筛选、列偏好与安全导出", async ({ page }) => {
+  const code = `SEA-${Date.now()}`
+  await page.goto("/shops")
+  await page.getByRole("button", { name: "新增店铺" }).click()
+  const form = page.getByRole("dialog")
+  await form.getByLabel("店铺名称").fill(code)
+  await form.getByLabel("市场代码").fill("my")
+  await form.getByLabel("店铺编号").fill(code)
+  await form.getByLabel("备注").fill("=1+1")
+  await form.getByText("保存档案").click()
+  const row = page.getByRole("row").filter({ hasText: code })
+  await expect(row).toBeVisible()
+  await page.getByLabel("市场筛选").selectOption("MY")
+  await page.getByLabel("筛选店铺").fill(code)
+  await row.getByRole("checkbox").check()
+  const downloaded = page.waitForEvent("download")
+  await page.getByRole("button", { name: /导出已选/ }).click()
+  const file = await downloaded
+  const stream = await file.createReadStream()
+  let data = ""
+  for await (const chunk of stream) data += chunk.toString()
+  expect(data).toContain(code)
+  expect(data).toContain("'=1+1")
+  expect(data.trim().split("\n")).toHaveLength(2)
+  await page.getByRole("button", { name: "显示列" }).click()
+  await page.getByRole("menuitemcheckbox", { name: "备注" }).click()
+  await page.reload()
+  await expect(row).toBeVisible()
+  await expect(page.getByRole("columnheader", { name: "备注" })).toHaveCount(0)
+  await page.getByRole("button", { name: "全局搜索" }).click()
+  await page.getByLabel("搜索内容").fill(code)
+  await form.getByRole("button", { name: new RegExp(code) }).click()
+  await expect(page.getByLabel("切换店铺")).toContainText(code)
+  await page.getByRole("button", { name: "清除筛选和选择" }).click()
+  await expect(page.getByLabel("切换店铺")).toContainText("全部店铺")
+  page.once("dialog", (d) => d.accept())
+  await row.getByText("删除").click()
+  await expect(row).toHaveCount(0)
+})
+
+test("筛选覆盖后端分页并可跨页勾选", async ({ page }) => {
+  const shops = Array.from({ length: 101 }, (_, i) => ({
+    id: String(i),
+    shop_code: "shop-" + i,
+    name: "测试店" + i,
+    market: i === 100 ? "MY" : "SG",
+    notes: "",
+  }))
+  await page.route("**/api/v1/shops/**", (route) => {
+    const query = new URL(route.request().url()).searchParams
+    const offset = Number(query.get("skip"))
+    return route.fulfill({
+      json: {
+        count: shops.length,
+        data: shops.slice(offset, offset + Number(query.get("limit"))),
+      },
+    })
+  })
+  await page.goto("/shops")
+  await page.getByLabel("选择本页").check()
+  await page.getByRole("button", { name: "下一页" }).click()
+  await page.getByLabel("选择本页").check()
+  await expect(
+    page.getByRole("button", { name: "导出已选 (30)" }),
+  ).toBeVisible()
+  await page.getByLabel("市场筛选").selectOption("MY")
+  await expect(page.getByText("测试店100", { exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "导出筛选结果" })).toBeVisible()
+})
