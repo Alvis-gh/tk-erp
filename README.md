@@ -8,6 +8,9 @@
 
 ## 当前能力
 
+- 商品库无需店铺和平台授权。进入「商品库 → 新增商品」，填写名称、分类和规格，按 SKU 录入采购成本（人民币）和重量（克）。可按名称、分类、编码或规格搜索。每款商品支持 1–100 个 SKU，编码自动转大写，同一账号内唯一。变更编码视为替换规格。
+- 商品独立于顶部店铺筛选。普通成员只管理自己的商品，管理员可管理全部商品。删除成员前先处理其商品。当前商品库用于本地建档，不会向平台发布。
+
 - 工作台按店铺范围统计档案与市场分布。按 Ctrl / ⌘ + K 搜索店铺或页面，顶部可切换店铺、关闭已打开的标签页。
 - 店铺管理支持按市场与关键词筛选、排序、跨页选择和 CSV 导出。列偏好按账号保存在当前浏览器。导出包含店名、市场、编号和备注，请妥善保管文件。
 - 暂无店铺时，可从工作台访问[东南亚跨境店入驻](https://seller.tiktokshopglobalselling.com/account/register/sea?channel=newqd01)、[开发者申请](https://partner.tiktokshop.com/docv2/page/6789f73f18828103147a8ca1)和[测试店指南](https://partner.tiktokshop.com/docv2/page/64f199a2dc7f3e028d383538)。自部署实例应独立申请和管理平台凭据。
@@ -55,7 +58,7 @@ uv run uvicorn app.main:app --reload --host 127.0.0.1
 
 在另一个终端从项目根目录运行 bun run dev。前端开发端口默认为 5173。更改 API 后运行 bash scripts/generate-client.sh 并检查生成的客户端差异。
 
-测试必须指向空的临时库，后端测试结束时会清空用户和店铺。先对测试库执行迁移，再在 backend 运行 uv run pytest tests。前端测试在 frontend 运行 bunx playwright test，邮件测试还需要 Mailpit。可设置 PLAYWRIGHT_CHANNEL=chrome 使用本机 Chrome。
+测试必须指向空的临时库，后端测试结束时会清空用户、商品和店铺。先对测试库执行迁移，再在 backend 运行 uv run pytest tests。前端测试在 frontend 运行 bunx playwright test，邮件测试还需要 Mailpit。可设置 PLAYWRIGHT_CHANNEL=chrome 使用本机 Chrome。
 
 其余模板文档和默认 compose.yml 保留供开发参考。轻量环境请显式使用 compose.lite.yml。
 

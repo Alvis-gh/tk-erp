@@ -91,6 +91,68 @@ export type PrivateUserCreate = {
 };
 
 /**
+ * ProductInput
+ */
+export type ProductInput = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Category
+     */
+    category?: string;
+    /**
+     * Variants
+     */
+    variants: Array<VariantBase>;
+};
+
+/**
+ * ProductPublic
+ */
+export type ProductPublic = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Category
+     */
+    category?: string;
+    /**
+     * Owner Name
+     */
+    owner_name: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Variants
+     */
+    variants: Array<VariantPublic>;
+};
+
+/**
+ * ProductsPublic
+ */
+export type ProductsPublic = {
+    /**
+     * Data
+     */
+    data: Array<ProductPublic>;
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Sku Count
+     */
+    sku_count: number;
+};
+
+/**
  * ShopCreate
  */
 export type ShopCreate = {
@@ -364,6 +426,54 @@ export type ValidationError = {
     ctx?: {
         [key: string]: unknown;
     };
+};
+
+/**
+ * VariantBase
+ */
+export type VariantBase = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Spec
+     */
+    spec: string;
+    /**
+     * Cost Cents
+     */
+    cost_cents: number;
+    /**
+     * Weight G
+     */
+    weight_g: number;
+};
+
+/**
+ * VariantPublic
+ */
+export type VariantPublic = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Spec
+     */
+    spec: string;
+    /**
+     * Cost Cents
+     */
+    cost_cents: number;
+    /**
+     * Weight G
+     */
+    weight_g: number;
+    /**
+     * Id
+     */
+    id: string;
 };
 
 export type loginLoginAccessTokenData = {
@@ -944,6 +1054,129 @@ export type shopsUpdateShopResponses = {
 };
 
 export type shopsUpdateShopResponse = shopsUpdateShopResponses[keyof shopsUpdateShopResponses];
+
+export type productsReadProductsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Q
+         */
+        q?: string;
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/products/';
+};
+
+export type productsReadProductsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type productsReadProductsError = productsReadProductsErrors[keyof productsReadProductsErrors];
+
+export type productsReadProductsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProductsPublic;
+};
+
+export type productsReadProductsResponse = productsReadProductsResponses[keyof productsReadProductsResponses];
+
+export type productsCreateProductData = {
+    body: ProductInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/products/';
+};
+
+export type productsCreateProductErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type productsCreateProductError = productsCreateProductErrors[keyof productsCreateProductErrors];
+
+export type productsCreateProductResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProductPublic;
+};
+
+export type productsCreateProductResponse = productsCreateProductResponses[keyof productsCreateProductResponses];
+
+export type productsDeleteProductData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/products/{id}';
+};
+
+export type productsDeleteProductErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type productsDeleteProductError = productsDeleteProductErrors[keyof productsDeleteProductErrors];
+
+export type productsDeleteProductResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type productsDeleteProductResponse = productsDeleteProductResponses[keyof productsDeleteProductResponses];
+
+export type productsUpdateProductData = {
+    body: ProductInput;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/products/{id}';
+};
+
+export type productsUpdateProductErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type productsUpdateProductError = productsUpdateProductErrors[keyof productsUpdateProductErrors];
+
+export type productsUpdateProductResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProductPublic;
+};
+
+export type productsUpdateProductResponse = productsUpdateProductResponses[keyof productsUpdateProductResponses];
 
 export type privateCreateUserData = {
     body: PrivateUserCreate;

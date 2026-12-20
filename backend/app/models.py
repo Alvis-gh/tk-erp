@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from pydantic import EmailStr, field_validator
+from pydantic import EmailStr, ValidationInfo, field_validator
 from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
@@ -54,6 +54,9 @@ class User(UserBase, table=True):
     hashed_password: str
     created_at: datetime | None = Field(default_factory=get_datetime_utc)
     shops: list[Shop] = Relationship(back_populates="owner", cascade_delete=True)
+    products: list[Product] = Relationship(
+        back_populates="owner", passive_deletes="all"
+    )
 
 
 # Properties to return via API, id is always required
@@ -142,3 +145,85 @@ class TokenPayload(SQLModel):
 class NewPassword(SQLModel):
     token: str
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class VariantBase(SQLModel):
+    code: str = Field(min_length=1, max_length=64)
+    spec: str = Field(min_length=1, max_length=100)
+    cost_cents: int = Field(ge=0, le=999999999)
+    weight_g: int = Field(ge=0, le=10000000)
+
+    @field_validator("code", "spec", mode="before")
+    @classmethod
+    def normalize(cls, value: object, info: ValidationInfo) -> object:
+        if isinstance(value, str):
+            return value.strip().upper() if info.field_name == "code" else value.strip()
+        return value
+
+
+class ProductBase(SQLModel):
+    name: str = Field(min_length=1, max_length=150)
+    category: str = Field(default="", max_length=80)
+
+    @field_validator("name", "category", mode="before")
+    @classmethod
+    def trim(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class ProductInput(ProductBase):
+    variants: list[VariantBase] = Field(min_length=1, max_length=100)
+
+    @field_validator("variants")
+    @classmethod
+    def distinct_codes(cls, variants: list[VariantBase]) -> list[VariantBase]:
+        if len({v.code for v in variants}) != len(variants):
+            raise ValueError("SKU 编码不能重复")
+        return variants
+
+
+class Product(ProductBase, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    owner_id: uuid.UUID = Field(foreign_key="user.id", index=True)
+    owner: User = Relationship(
+        back_populates="products", sa_relationship_kwargs={"lazy": "selectin"}
+    )
+
+    @property
+    def owner_name(self) -> str:
+        return self.owner.full_name or self.owner.email
+
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+    variants: list[Variant] = Relationship(
+        back_populates="product",
+        cascade_delete=True,
+        sa_relationship_kwargs={"lazy": "selectin", "order_by": "Variant.code"},
+    )
+
+
+class Variant(VariantBase, table=True):
+    __table_args__ = (
+        UniqueConstraint("owner_id", "code", name="uq_variant_owner_code"),
+    )
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    owner_id: uuid.UUID = Field(foreign_key="user.id")
+    product_id: uuid.UUID = Field(
+        foreign_key="product.id", ondelete="CASCADE", index=True
+    )
+    product: Product = Relationship(back_populates="variants")
+
+
+class VariantPublic(VariantBase):
+    id: uuid.UUID
+
+
+class ProductPublic(ProductBase):
+    owner_name: str
+    id: uuid.UUID
+    variants: list[VariantPublic]
+
+
+class ProductsPublic(SQLModel):
+    data: list[ProductPublic]
+    count: int
+    sku_count: int

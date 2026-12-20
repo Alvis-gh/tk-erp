@@ -155,15 +155,15 @@ function Dashboard() {
                       <Store className="text-teal-800" size={30} />
                     </div>
                   </div>
-                  <h3 className="font-semibold">登记你的第一家店铺</h3>
+                  <h3 className="font-semibold">先从商品库开始</h3>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    没有 API 权限也可以先手动创建本地档案。
+                    无需开店，先录入商品规格、采购成本和重量。
                   </p>
                   <Link
-                    to="/shops"
+                    to="/products"
                     className="mt-4 text-sm text-primary font-medium hover:underline"
                   >
-                    前往店铺管理 →
+                    前往商品库 →
                   </Link>
                 </div>
               )}

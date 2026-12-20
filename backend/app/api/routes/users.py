@@ -137,6 +137,8 @@ def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
         raise HTTPException(
             status_code=403, detail="Super users are not allowed to delete themselves"
         )
+    if current_user.products:
+        raise HTTPException(status_code=409, detail="请先处理名下的商品")
     if current_user.shops:
         raise HTTPException(status_code=409, detail="请先处理名下的店铺")
     session.delete(current_user)
@@ -235,6 +237,8 @@ def delete_user(
         raise HTTPException(
             status_code=403, detail="Super users are not allowed to delete themselves"
         )
+    if user.products:
+        raise HTTPException(status_code=409, detail="请先处理名下的商品")
     if user.shops:
         raise HTTPException(status_code=409, detail="请先处理名下的店铺")
     session.delete(user)

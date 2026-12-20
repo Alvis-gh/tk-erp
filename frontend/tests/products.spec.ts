@@ -1,0 +1,40 @@
+import { expect, test } from "@playwright/test"
+
+test("无需店铺即可维护多个 SKU，搜索并删除商品", async ({ page }) => {
+  const code = `MUG${Date.now()}`
+  await page.goto("/")
+  await page.getByRole("link", { name: "商品库", exact: true }).first().click()
+  await page.getByRole("button", { name: "新增商品" }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("商品名称").fill(`旅行杯${code}`)
+  await dialog.getByLabel("分类（选填）").fill("户外")
+  await dialog.getByText("添加规格").click()
+  for (const i of [0, 1]) {
+    await dialog.getByLabel("SKU 编码").nth(i).fill(code.toLowerCase())
+    await dialog
+      .getByLabel("规格", { exact: true })
+      .nth(i)
+      .fill(i ? "白色" : "蓝色")
+    await dialog.getByLabel("成本（元）").nth(i).fill("13.27")
+    await dialog.getByLabel("重量（克）").nth(i).fill("260")
+  }
+  await dialog.getByText("保存商品").click()
+  await expect(page.getByText("SKU 编码不能重复")).toBeVisible()
+  await dialog.getByLabel("SKU 编码").last().fill(`${code}-W`)
+  await dialog.getByText("保存商品").click()
+  const item = page.getByRole("article").filter({ hasText: code })
+  await expect(item).toContainText("2 个 SKU")
+  await page.reload()
+  await page.getByLabel("搜索商品").fill(`${code}-w`)
+  await expect(page.getByText("1 款商品 · 2 个 SKU")).toBeVisible()
+  await expect(item).toContainText("¥13.27")
+  await item.getByText("编辑").click()
+  await dialog.getByLabel("移除规格").first().click()
+  await dialog.getByLabel("成本（元）").fill("19.99")
+  await dialog.getByText("保存商品").click()
+  await expect(item).toContainText("¥19.99")
+  await expect(item).not.toContainText("蓝色")
+  page.once("dialog", (d) => d.accept())
+  await item.getByText("删除").click()
+  await expect(page.getByText("没有匹配的商品")).toBeVisible()
+})
