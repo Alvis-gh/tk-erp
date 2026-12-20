@@ -1,0 +1,7 @@
+export function Footer() {
+  return (
+    <footer className="text-center text-xs text-muted-foreground p-5">
+      TK-ERP · 跨境电商管理系统
+    </footer>
+  )
+}

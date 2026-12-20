@@ -1,0 +1,64 @@
+# TK-ERP
+
+**项目所有者兼维护者**　[Alvis-gh](https://github.com/Alvis-gh) · [贡献指南](CONTRIBUTING.md) · [安全报告](SECURITY.md) · [MIT License](LICENSE)
+
+[![CI](https://github.com/Alvis-gh/tk-erp/actions/workflows/ci.yml/badge.svg)](https://github.com/Alvis-gh/tk-erp/actions/workflows/ci.yml)
+
+面向 TikTok Shop 运营团队的中文店铺管理系统，基于 [Full Stack FastAPI Template](https://github.com/fastapi/full-stack-fastapi-template) 开发，沿用 [MIT 许可](LICENSE)。
+
+## 当前能力
+
+- 工作台显示可见店铺数量及最近登记的五家店铺。
+- 店铺档案支持新增、编辑、分页和删除。同一市场的店铺编号不能重复，市场使用两位字母代码。当前未接入平台授权、商品或订单同步，请勿把密钥填到备注。
+- 运营人员管理自己创建的档案，管理员管理全部店铺和成员。删除成员前需先处理其店铺。这里是单一组织的两个固定角色，尚未实现多租户隔离。
+- 轻量部署关闭公开注册，管理员在成员管理中创建账号并勾选启用。邮件找回密码需要另外配置 SMTP。
+
+## 轻量部署
+
+在构建机安装 Docker，在运行主机安装 Docker Compose 和 OpenSSL。构建机和目标主机的架构必须匹配。若从 Apple Silicon 构建 Linux x86_64 镜像，可以使用以下命令。
+
+```bash
+DOCKER_DEFAULT_PLATFORM=linux/amd64 bash scripts/tk-lite.sh build
+docker save tk-erp:local | gzip > /tmp/tk-erp.tar.gz
+```
+
+把镜像压缩包、compose.lite.yml、scripts/tk-lite.sh 传到运行主机，保留脚本的相对路径。先替换下面的管理员邮箱。若在同一台机器构建和运行，可跳过镜像导出和导入。
+
+```bash
+docker load -i /tmp/tk-erp.tar.gz
+bash scripts/tk-lite.sh init admin@example.com
+bash scripts/tk-lite.sh config
+bash scripts/tk-lite.sh up
+bash scripts/tk-lite.sh ps
+```
+
+初始化仅运行一次。随机生成的管理员密码位于 .env.lite 的 TK_ADMIN_PASSWORD，首次登录后请修改。该文件包含数据库密码和签名密钥，请妥善保管，不要提交或分享。更新镜像前请备份 PostgreSQL 的 tk 数据库以及此文件。
+
+应用默认监听 127.0.0.1:18081，数据库仅在容器网络中访问。可通过 SSH 本地转发试用。公网发布前应先配置 HTTPS 反向代理，将 .env.lite 中的 TK_PUBLIC_URL 设为实际的 HTTPS 站点地址并重新执行 up。运行 logs 查看日志，down 停止并保留数据库卷。
+
+## 本地开发与测试
+
+使用 Python 3.14、uv、Bun 和 PostgreSQL。根目录 .env.example 及 frontend/.env.example 仅提供本地开发示例值。使用独立的开发库并设置 DATABASE_URL、SECRET_KEY 和 FIRST_SUPERUSER_PASSWORD。不要在公网开启 FASTAPI_ENV=development，该模式允许开发专用账号接口。
+
+```bash
+cp -n .env.example .env
+cp -n frontend/.env.example frontend/.env
+uv sync --frozen
+bun install --frozen-lockfile
+cd backend
+uv run alembic upgrade head
+uv run python -m app.initial_data
+uv run uvicorn app.main:app --reload --host 127.0.0.1
+```
+
+在另一个终端从项目根目录运行 bun run dev。前端开发端口默认为 5173。更改 API 后运行 bash scripts/generate-client.sh 并检查生成的客户端差异。
+
+测试必须指向空的临时库，后端测试结束时会清空用户和店铺。先对测试库执行迁移，再在 backend 运行 uv run pytest tests。前端测试在 frontend 运行 bunx playwright test，邮件测试还需要 Mailpit。可设置 PLAYWRIGHT_CHANNEL=chrome 使用本机 Chrome。
+
+其余模板文档和默认 compose.yml 保留供开发参考。轻量环境请显式使用 compose.lite.yml。
+
+## 归属与致谢
+
+TK-ERP 由 [Alvis-gh](https://github.com/Alvis-gh) 创建并维护。初始框架源于 Sebastián Ramírez 及贡献者的 [Full Stack FastAPI Template](https://github.com/fastapi/full-stack-fastapi-template/tree/19245037d83a87900fa78a23940a315cc98c8cc4)。上游工作流保存在 docs/upstream 供参考，不会自动部署。
+
+本项目独立开发，与 TikTok 或 TikTok Shop 无官方隶属关系。

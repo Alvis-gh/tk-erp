@@ -1,0 +1,16 @@
+name: 缺陷反馈
+description: 提供可复现的操作步骤，安全漏洞请使用私密报告
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤与运行环境
+      description: 请提供版本、浏览器和操作步骤，移除所有真实凭据、地址与客户信息。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期结果和实际结果
+    validations:
+      required: true
