@@ -174,9 +174,17 @@ class VariantBase(SQLModel):
 
 
 class ProductBase(SQLModel):
+    brand: str = Field(default="", max_length=80)
+    tags: str = Field(default="", max_length=240)
+    attributes: str = Field(default="", max_length=2000)
     description: str = Field(default="", max_length=12000)
     name: str = Field(min_length=1, max_length=150)
     category: str = Field(default="", max_length=80)
+
+    @field_validator("category")
+    @classmethod
+    def normalize_path(cls, value: str) -> str:
+        return "/".join(part.strip() for part in value.split("/") if part.strip())
 
     @field_validator("name", "category", mode="before")
     @classmethod

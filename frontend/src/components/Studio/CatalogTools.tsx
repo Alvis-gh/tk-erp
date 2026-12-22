@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { handleError } from "@/utils"
 import { jpeg, move } from "./photos"
+import { Assets } from "./Resources"
 
 const header = "商品名称\t分类\tSKU\t规格\t成本（元）\t重量（克）"
 function parse(text: string) {
@@ -280,7 +281,7 @@ export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
   })
   const drag = useRef<number | null>(null)
   const change = useMutation({
-    mutationFn: async (input: File | string | string[]) => {
+    mutationFn: async (input: File | string | string[] | { image: string }) => {
       if (Array.isArray(input))
         return (await ProductsService.orderGallery({ path, body: input })).data
       if (typeof input === "string")
@@ -288,7 +289,9 @@ export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
       return (
         await StudioService.addImage({
           path,
-          body: { data: await jpeg(input) },
+          body: {
+            data: input instanceof File ? await jpeg(input) : input.image,
+          },
         })
       ).data
     },
@@ -352,6 +355,12 @@ export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
               if (file) change.mutate(file)
               e.target.value = ""
             }}
+          />
+        )}
+        {!locked && (
+          <Assets
+            disabled={change.isPending || query.data?.length === 8}
+            pick={(image) => change.mutate({ image })}
           />
         )}
         {query.isError ? (

@@ -181,6 +181,18 @@ export type Dispatch = {
  */
 export type DraftContent = {
     /**
+     * Brand
+     */
+    brand?: string;
+    /**
+     * Tags
+     */
+    tags?: string;
+    /**
+     * Attributes
+     */
+    attributes?: string;
+    /**
      * Name
      */
     name: string;
@@ -269,6 +281,18 @@ export type DraftVariant = {
  */
 export type DraftWrite = {
     /**
+     * Brand
+     */
+    brand?: string;
+    /**
+     * Tags
+     */
+    tags?: string;
+    /**
+     * Attributes
+     */
+    attributes?: string;
+    /**
      * Name
      */
     name: string;
@@ -316,7 +340,7 @@ export type EntryInput = {
     /**
      * Kind
      */
-    kind: 'source' | 'pricing' | 'listing' | 'creator' | 'sample' | 'campaign';
+    kind: 'source' | 'pricing' | 'listing' | 'creator' | 'sample' | 'campaign' | 'profile' | 'matrix' | 'asset' | 'bundle' | 'freight' | 'market_draft';
     /**
      * Title
      */
@@ -607,6 +631,18 @@ export type ProductBatch = {
  */
 export type ProductCreate = {
     /**
+     * Brand
+     */
+    brand?: string;
+    /**
+     * Tags
+     */
+    tags?: string;
+    /**
+     * Attributes
+     */
+    attributes?: string;
+    /**
      * Description
      */
     description?: string;
@@ -634,6 +670,18 @@ export type ProductCreate = {
  */
 export type ProductInput = {
     /**
+     * Brand
+     */
+    brand?: string;
+    /**
+     * Tags
+     */
+    tags?: string;
+    /**
+     * Attributes
+     */
+    attributes?: string;
+    /**
      * Description
      */
     description?: string;
@@ -655,6 +703,18 @@ export type ProductInput = {
  * ProductPublic
  */
 export type ProductPublic = {
+    /**
+     * Brand
+     */
+    brand?: string;
+    /**
+     * Tags
+     */
+    tags?: string;
+    /**
+     * Attributes
+     */
+    attributes?: string;
     /**
      * Description
      */
@@ -2572,7 +2632,7 @@ export type studioEntriesData = {
         /**
          * Kind
          */
-        kind: 'source' | 'pricing' | 'listing' | 'creator' | 'sample' | 'campaign';
+        kind: 'source' | 'pricing' | 'listing' | 'creator' | 'sample' | 'campaign' | 'profile' | 'matrix' | 'asset' | 'bundle' | 'freight' | 'market_draft';
         /**
          * Skip
          */
@@ -2629,6 +2689,34 @@ export type studioWriteEntryResponses = {
 };
 
 export type studioWriteEntryResponse = studioWriteEntryResponses[keyof studioWriteEntryResponses];
+
+export type studioCreateResourcesData = {
+    /**
+     * Body
+     */
+    body: Array<EntryInput>;
+    path?: never;
+    query?: never;
+    url: '/api/v1/studio/entries/batch';
+};
+
+export type studioCreateResourcesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type studioCreateResourcesError = studioCreateResourcesErrors[keyof studioCreateResourcesErrors];
+
+export type studioCreateResourcesResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type studioCreateResourcesResponse = studioCreateResourcesResponses[keyof studioCreateResourcesResponses];
 
 export type studioRemoveEntryData = {
     body?: never;

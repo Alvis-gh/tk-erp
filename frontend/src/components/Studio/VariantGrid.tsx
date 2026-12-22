@@ -5,6 +5,7 @@ import type { DraftVariant } from "@/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { Photo } from "./photos"
+import { Presets } from "./Resources"
 
 export const blank = () => ({ code: "", spec: "", cost: "", weight: "" })
 function parts(s: string) {
@@ -78,6 +79,14 @@ export function VariantGrid({
         <summary className="cursor-pointer text-teal-700 dark:text-teal-300 font-medium">
           批量生成 SKU · 批量填充成本和重量
         </summary>
+        <Presets
+          kind="matrix"
+          values={{ colors, sizes }}
+          apply={(d) => {
+            setColors(d.colors || "")
+            setSizes(d.sizes || "")
+          }}
+        />
         <div className="grid gap-2 mt-3 sm:grid-cols-3">
           <label htmlFor="matrix-prefix">
             编码前缀

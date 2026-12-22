@@ -178,3 +178,48 @@ def test_composer(
         headers=superuser_token_headers,
         json={"enabled": True, "model": "unit-test"},
     ).is_success
+
+
+def test_assets(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    normal_user_token_headers: dict[str, str],
+) -> None:
+    url = base + "/entries"
+    a, b = superuser_token_headers, normal_user_token_headers
+    payload = {
+        "kind": "asset",
+        "title": uuid4().hex,
+        "details": {"image": "broken", "folder": "cups"},
+    }
+    assert client.post(url, headers=a, json=payload).status_code == 422
+    entry = client.post(
+        url,
+        headers=a,
+        json={**payload, "details": {"folder": "cups", "image": "/9j//9k="}},
+    ).json()
+    assert entry["details"]["image"] == "/9j//9k="
+    params = {"kind": "asset", "q": entry["title"]}
+    assert client.get(url, headers=b, params=params).json() == []
+    assert client.delete(url + "/" + entry["id"], headers=b).status_code == 404
+    assert client.delete(url + "/" + entry["id"], headers=a).is_success
+
+
+def test_batch_rollback(
+    client: TestClient, normal_user_token_headers: dict[str, str]
+) -> None:
+    url = base + "/entries"
+    a = normal_user_token_headers
+    row = {"title": uuid4().hex, "kind": "market_draft", "details": {"market": "THB"}}
+    assert (
+        client.post(
+            url + "/batch", headers=a, json=[row, {**row, "title": " "}]
+        ).status_code
+        == 422
+    )
+    assert (
+        client.get(
+            url, headers=a, params={"kind": "market_draft", "q": row["title"]}
+        ).json()
+        == []
+    )

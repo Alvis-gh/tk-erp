@@ -50,7 +50,14 @@ def read_products(
         .order_by(Product.category)
     ).all()
     if category is not None:
-        ids = ids.where(Product.category == category)
+        ids = ids.where(
+            or_(
+                Product.category == category,
+                col(Product.category).startswith(category + "/", autoescape=True),
+            )
+            if category
+            else Product.category == ""
+        )
     term = q.strip()
     if term:
         matched = select(Variant.product_id).where(
@@ -62,6 +69,8 @@ def read_products(
         ids = ids.where(
             or_(
                 col(Product.name).icontains(term, autoescape=True),
+                col(Product.brand).icontains(term, autoescape=True),
+                col(Product.tags).icontains(term, autoescape=True),
                 col(Product.category).icontains(term, autoescape=True),
                 col(Product.id).in_(matched),
             )
@@ -204,6 +213,9 @@ def owned(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> Prod
 def save(session: SessionDep, product: Product, body: ProductInput) -> ProductPublic:
     product.name = body.name
     product.category = body.category
+    for field in ("brand", "tags", "attributes"):
+        if field in body.model_fields_set:
+            setattr(product, field, getattr(body, field).strip())
     if "description" in body.model_fields_set:
         product.description = body.description
     refs = {v.image_ref for v in body.variants if v.image_ref}
@@ -254,6 +266,9 @@ class DraftSummary(DraftRef):
 
 
 class DraftContent(SQLModel):
+    brand: str = Field(default="", max_length=80)
+    tags: str = Field(default="", max_length=240)
+    attributes: str = Field(default="", max_length=2000)
     name: str = Field(max_length=150)
     category: str = Field(max_length=80)
     description: str = Field(max_length=12000)

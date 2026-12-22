@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_layout/studio")({
   component: Studio,
   head: () => ({ meta: [{ title: "运营中心 · TK-ERP" }] }),
 })
-type Kind = EntryInput["kind"]
+type Kind = keyof typeof tabs
 const tabs = {
   source: "选品采集箱",
   pricing: "定价模板",

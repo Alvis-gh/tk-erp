@@ -96,7 +96,12 @@ def test_private_drafts_and_gallery(
     params = {"revision": ref["revision"]}
     assert client.get(url, headers=admin, params=params).status_code == 404
     assert client.delete(url, headers=admin, params=params).status_code == 404
-    assert client.get(url, headers=member, params=params).json() == payload
+    assert client.get(url, headers=member, params=params).json() == {
+        **payload,
+        "brand": "",
+        "tags": "",
+        "attributes": "",
+    }
     newer = client.post(drafts, headers=member, json=dict(payload, draft=ref)).json()
     assert (
         client.post(drafts, headers=member, json=dict(payload, draft=ref)).status_code
@@ -191,3 +196,36 @@ def test_catalog_workbook(
     assert upload().json().endswith("旅行杯\t\t0008\t白色\t12.5\t100")
     book.active["E2"] = "=1+1"
     assert upload().status_code == 422
+
+
+def test_catalog_metadata(
+    client: TestClient, normal_user_token_headers: dict[str, str]
+) -> None:
+    path = f"{settings.API_V1_STR}/products/"
+    headers = normal_user_token_headers
+    code = uuid4().hex
+    body = {
+        "name": "杯子",
+        "category": "家居 / 餐具",
+        "variants": [{"code": code, "spec": "蓝", "weight_g": 240, "cost_cents": 1000}],
+    }
+    p = client.post(
+        path,
+        headers=headers,
+        json={
+            **body,
+            "brand": "品牌" + code,
+            "tags": "标签" + code,
+            "attributes": "材质 陶瓷",
+        },
+    ).json()
+    assert p["category"] == "家居/餐具"
+    for key in ("brand", "tags"):
+        assert client.get(
+            path, headers=headers, params={"category": "家居", "q": p[key]}
+        ).json()["data"] == [p]
+    assert (
+        client.put(path + p["id"], headers=headers, json=body).json()["attributes"]
+        == "材质 陶瓷"
+    )
+    assert client.delete(path + p["id"], headers=headers).is_success

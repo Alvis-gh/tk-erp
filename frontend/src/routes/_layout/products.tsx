@@ -23,6 +23,7 @@ import { CatalogTools, Gallery } from "@/components/Studio/CatalogTools"
 import { Drafts } from "@/components/Studio/Drafts"
 import { ProductEditor } from "@/components/Studio/ProductEditor"
 import { remap } from "@/components/Studio/photos"
+import { Workshop } from "@/components/Studio/Workshop"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import useAuth from "@/hooks/useAuth"
@@ -130,6 +131,9 @@ function Catalog() {
       const refs = new Map(images.map((img, i) => [img.id ?? "", `new-${i}`]))
       return {
         name: `${p.name.slice(0, 145)} 副本`,
+        brand: p.brand,
+        tags: p.tags,
+        attributes: p.attributes,
         category: p.category ?? "",
         description: remap(p.description ?? "", refs),
         images: images.map((img) => img.data),
@@ -190,6 +194,13 @@ function Catalog() {
   const filtered =
     !!filter.q || filter.category !== undefined || filter.view !== "all"
   const categories = new Set(data?.categories)
+  for (const path of data?.categories ?? []) {
+    const parts = path.split("/")
+    while (parts.length > 1) {
+      parts.pop()
+      categories.add(parts.join("/"))
+    }
+  }
   if (filter.category !== undefined) categories.add(filter.category)
   useEffect(() => {
     if (data && filter.skip && filter.skip >= data.count) {
@@ -230,6 +241,7 @@ function Catalog() {
           </div>
         )}
       </div>
+      <Workshop products={checked} />
       <div className="panel overflow-hidden text-sm">
         <div className="flex overflow-x-auto justify-between gap-2 border-b px-2 text-xs sm:justify-start sm:gap-6 sm:px-5 sm:text-sm">
           {(Object.keys(views) as (keyof typeof views)[]).map((v) => (
@@ -254,7 +266,7 @@ function Catalog() {
               aria-label="搜索商品"
               type="search"
               className="pl-9"
-              placeholder="搜索商品名称、SKU、规格或分类"
+              placeholder="搜索名称、SKU、规格、分类、品牌或标签"
               maxLength={150}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -271,9 +283,11 @@ function Catalog() {
             }
           >
             <option value="">全部分类</option>
-            {[...categories].map((c) => (
+            {[...categories].sort().map((c) => (
               <option key={c} value={`c${c}`}>
-                {c || "未分类"}
+                {c
+                  ? "　".repeat(c.split("/").length - 1) + c.split("/").pop()
+                  : "未分类"}
               </option>
             ))}
           </select>
@@ -401,7 +415,9 @@ function Catalog() {
                         {p.name}
                       </button>
                       <p className="text-xs text-muted-foreground break-all">
-                        {p.category || "未分类"}
+                        {[p.category || "未分类", p.brand, p.tags]
+                          .filter(Boolean)
+                          .join(" · ")}
                         {user?.is_superuser && ` · ${p.owner_name}`}
                       </p>
                       {p.variants.length === 1 && (

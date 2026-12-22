@@ -23,6 +23,7 @@ import { ListingAssistant } from "./ListingAssistant"
 import { type Fields, Pricing } from "./Pricing"
 import { Details, Pictures, Preview } from "./ProductDetails"
 import { remap } from "./photos"
+import { Assets, Profile } from "./Resources"
 import { blank, VariantGrid } from "./VariantGrid"
 
 const fees = {
@@ -107,6 +108,9 @@ export function ProductEditor({
     () =>
       draft ?? {
         name: product?.name ?? "",
+        brand: product?.brand,
+        tags: product?.tags,
+        attributes: product?.attributes,
         category: product?.category ?? "",
         description: product?.description ?? "",
         images: [],
@@ -165,6 +169,9 @@ export function ProductEditor({
       return toast.error("SKU 编码不能重复")
     save({
       name: form.name.trim(),
+      brand: form.brand,
+      tags: form.tags,
+      attributes: form.attributes,
       category: form.category.trim(),
       description: form.description,
       variants,
@@ -223,6 +230,15 @@ export function ProductEditor({
                         />
                       </label>
                     </div>
+                    <Profile form={form} patch={patch} />
+                    {!product && (
+                      <Assets
+                        disabled={busy || form.images.length >= 8}
+                        pick={(image) =>
+                          patch({ images: [...form.images, image] })
+                        }
+                      />
+                    )}
                     <div className="flex items-center gap-2">
                       <h4>商品图片</h4>
                       <span className="text-muted-foreground text-xs">

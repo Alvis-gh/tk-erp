@@ -22,7 +22,20 @@ from app.models import (
 )
 
 router = APIRouter(prefix="/studio", tags=["studio"])
-Kind = Literal["source", "pricing", "listing", "creator", "sample", "campaign"]
+Kind = Literal[
+    "source",
+    "pricing",
+    "listing",
+    "creator",
+    "sample",
+    "campaign",
+    "profile",
+    "matrix",
+    "asset",
+    "bundle",
+    "freight",
+    "market_draft",
+]
 
 
 class EntryInput(SQLModel):
@@ -49,7 +62,7 @@ def entries(
         session.exec(
             stmt.order_by(col(DeskEntry.updated_at).desc(), col(DeskEntry.id))
             .offset(skip)
-            .limit(51)
+            .limit(9 if kind == "asset" else 51)
         )
     )
 
@@ -58,7 +71,46 @@ def entries(
 def write_entry(
     session: SessionDep, current_user: CurrentUser, body: EntryInput
 ) -> DeskEntry:
-    d = body.details
+    entry = prepare_entry(session, current_user, body)
+    session.commit()
+    session.refresh(entry)
+    return entry
+
+
+@router.post("/entries/batch", max_body_size=6_000_000)
+def create_resources(
+    session: SessionDep, current_user: CurrentUser, body: list[EntryInput]
+) -> Message:
+    if not 1 <= len(body) <= 20 or any(
+        row.id or row.kind != body[0].kind for row in body
+    ):
+        raise HTTPException(422, "请提交 1 至 20 条同类型的新资料")
+    if body[0].kind == "asset" and len(body) > 8:
+        raise HTTPException(422, "一次最多 8 张素材")
+    for row in body:
+        prepare_entry(session, current_user, row)
+    session.commit()
+    return Message(message="已批量保存")
+
+
+def prepare_entry(
+    session: SessionDep, current_user: CurrentUser, body: EntryInput
+) -> DeskEntry:
+    d = body.details.copy()
+    if body.kind == "asset":
+        validate_images([d.pop("image", "")])
+        if not d.get("folder", "").strip() or len(d["folder"]) > 60:
+            raise HTTPException(422, "请输入素材文件夹")
+    if body.kind == "profile" and any(
+        len(d.get(key, "")) > limit
+        for key, limit in (
+            ("category", 80),
+            ("brand", 80),
+            ("tags", 240),
+            ("attributes", 2000),
+        )
+    ):
+        raise HTTPException(422, "模板内容过长")
     if (
         not body.title.strip()
         or len(d) > 40
@@ -76,6 +128,7 @@ def write_entry(
                 raise ValueError
         except ValueError:
             raise HTTPException(422, "请使用有效的 http 或 https 货源链接")
+    d = body.details
     if body.id:
         entry = session.get(DeskEntry, body.id, with_for_update=True)
         if not entry or entry.owner_id != current_user.id or entry.kind != body.kind:
@@ -88,8 +141,6 @@ def write_entry(
     entry.details = d
     entry.updated_at = get_datetime_utc()
     session.add(entry)
-    session.commit()
-    session.refresh(entry)
     return entry
 
 
@@ -120,6 +171,9 @@ def import_products(
             owner_id=current_user.id,
             name=item.name,
             category=item.category,
+            brand=item.brand,
+            tags=item.tags,
+            attributes=item.attributes,
             description=item.description,
         )
         product.variants = [
