@@ -167,6 +167,7 @@ class VariantBase(SQLModel):
 
 
 class ProductBase(SQLModel):
+    description: str = Field(default="", max_length=12000)
     name: str = Field(min_length=1, max_length=150)
     category: str = Field(default="", max_length=80)
 
@@ -607,7 +608,17 @@ class DeskEntry(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=get_datetime_utc, index=True)
 
 
+class ProductDraft(SQLModel, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    owner_id: uuid.UUID = Field(foreign_key="user.id", ondelete="CASCADE", index=True)
+    title: str = Field(max_length=150)
+    content: dict[str, object] = Field(sa_type=JSON)
+    updated_at: datetime = Field(default_factory=get_datetime_utc)
+    revision: uuid.UUID = Field(default_factory=uuid.uuid4)
+
+
 class GalleryImage(SQLModel, table=True):
+    position: int = 8
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     product_id: uuid.UUID = Field(
         foreign_key="product.id", ondelete="CASCADE", index=True

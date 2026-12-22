@@ -61,7 +61,7 @@ def fixed(value: object, scale: int) -> int:
     return int(result)
 
 
-def read_orders(data: bytes) -> list[OrderInput]:
+def open_sheet(data: bytes) -> Workbook:
     if len(data) > 2000000:
         raise HTTPException(413, "工作簿不能超过 2 MB")
     try:
@@ -73,9 +73,18 @@ def read_orders(data: bytes) -> list[OrderInput]:
                 or any(f.filename.endswith(".bin") for f in entries)
             ):
                 raise ValueError
-        book = load_workbook(
+        return load_workbook(
             BytesIO(data), read_only=True, keep_links=False, data_only=False
         )
+    except Exception as exc:
+        raise HTTPException(
+            422, "无法读取工作簿，请使用未加密的标准 xlsx 模板"
+        ) from exc
+
+
+def read_orders(data: bytes) -> list[OrderInput]:
+    try:
+        book = open_sheet(data)
         try:
             sheet = book.worksheets[0]
             sheet.reset_dimensions()

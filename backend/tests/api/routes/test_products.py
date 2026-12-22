@@ -69,3 +69,94 @@ def test_catalog(
     assert len(changed["variants"]) == 2
     assert client.delete(target, headers=member).is_success
     assert client.delete(hidden, headers=admin).is_success
+
+
+def test_private_drafts_and_gallery(
+    client: TestClient,
+    normal_user_token_headers: dict[str, str],
+    superuser_token_headers: dict[str, str],
+) -> None:
+    member = normal_user_token_headers
+    admin = superuser_token_headers
+    root = f"{settings.API_V1_STR}/products/"
+    drafts = root + "drafts"
+    code = uuid4().hex
+    payload = {
+        "name": "风衣",
+        "category": "服装",
+        "description": "**棉质**",
+        "variants": [{"code": code, "spec": "", "cost": "", "weight": ""}],
+        "images": ["/9j/2Q==", "/9j/2Q=="],
+    }
+    first = client.post(drafts, headers=member, json=payload).json()
+    url = f"{drafts}/{first['id']}"
+    ref = {"id": first["id"], "revision": first["revision"]}
+    params = {"revision": ref["revision"]}
+    assert client.get(url, headers=admin, params=params).status_code == 404
+    assert client.delete(url, headers=admin, params=params).status_code == 404
+    assert client.get(url, headers=member, params=params).json() == payload
+    newer = client.post(drafts, headers=member, json=dict(payload, draft=ref)).json()
+    assert (
+        client.post(drafts, headers=member, json=dict(payload, draft=ref)).status_code
+        == 409
+    )
+    ref["revision"] = newer["revision"]
+    body = dict(
+        payload,
+        draft=ref,
+        variants=[{"code": code, "spec": "M", "cost_cents": 5000, "weight_g": 150}],
+    )
+    assert (
+        client.post(root, headers=member, json=dict(body, images=["bad"])).status_code
+        == 422
+    )
+    product = client.post(root, headers=member, json=body).json()
+    assert product["description"] == payload["description"]
+    assert client.post(root, headers=member, json=body).status_code == 404
+    path = root + product["id"]
+    images = client.get(
+        f"{settings.API_V1_STR}/studio/gallery/{product['id']}", headers=member
+    ).json()
+    ids = [x["id"] for x in images]
+    assert len(ids) == 2
+    assert (
+        client.put(path + "/gallery", headers=member, json=ids[:1]).status_code == 409
+    )
+    assert (
+        client.put(path + "/gallery", headers=member, json=ids[::-1]).status_code == 200
+    )
+    assert (
+        client.get(root, headers=member, params={"q": code}).json()["data"][0][
+            "cover_id"
+        ]
+        == ids[1]
+    )
+    assert client.delete(path, headers=member).status_code == 200
+
+
+def test_catalog_workbook(
+    client: TestClient, normal_user_token_headers: dict[str, str]
+) -> None:
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    root = f"{settings.API_V1_STR}/products/"
+    headers = normal_user_token_headers
+    book = load_workbook(
+        BytesIO(client.get(root + "template", headers=headers).content)
+    )
+    book.active.append(["旅行杯", None, "0008", "白色", 12.5, 100])
+
+    def upload():
+        out = BytesIO()
+        book.save(out)
+        return client.post(
+            root + "preview",
+            headers=headers,
+            files={"file": ("test.xlsx", out.getvalue())},
+        )
+
+    assert upload().json().endswith("旅行杯\t\t0008\t白色\t12.5\t100")
+    book.active["E2"] = "=1+1"
+    assert upload().status_code == 422

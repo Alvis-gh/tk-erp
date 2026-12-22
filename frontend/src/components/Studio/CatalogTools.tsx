@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ImagePlus, Upload } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   type ProductInput,
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { handleError } from "@/utils"
+import { jpeg, move } from "./photos"
 
 const header = "商品名称\t分类\tSKU\t规格\t成本（元）\t重量（克）"
 function parse(text: string) {
@@ -33,6 +34,12 @@ function parse(text: string) {
     if (
       parts.length !== 6 ||
       !name ||
+      name.length > 150 ||
+      category.length > 80 ||
+      code?.length > 64 ||
+      spec?.length > 100 ||
+      Number(cost) > 9999999.99 ||
+      Number(g) > 10000000 ||
       !code ||
       !spec ||
       !/^\d+(\.\d{1,2})?$/.test(cost) ||
@@ -51,6 +58,12 @@ function parse(text: string) {
     })
     items.set(key, product)
   }
+  if (
+    items.size > 100 ||
+    codes.size > 500 ||
+    [...items.values()].some((p) => p.variants.length > 100)
+  )
+    return { error: "每批最多 100 款、500 行，每款最多 100 个 SKU" }
   return { products: [...items.values()], count: codes.size }
 }
 export function CatalogTools({
@@ -64,6 +77,24 @@ export function CatalogTools({
 }) {
   const [mode, set] = useState("")
   const [text, write] = useState("")
+  const upload = useMutation({
+    mutationFn: async (file: File) =>
+      (await ProductsService.previewProducts({ body: { file } })).data,
+    onSuccess: write,
+    onError: handleError.bind(toast.error),
+  })
+  const template = useMutation({
+    mutationFn: async () =>
+      download(
+        (
+          await ProductsService.downloadProductsTemplate({
+            responseType: "blob",
+          })
+        ).data as Blob,
+        "商品模板.xlsx",
+      ),
+    onError: handleError.bind(toast.error),
+  })
   const data = parse(text)
   const cache = useQueryClient()
   const task = useMutation({
@@ -130,6 +161,32 @@ export function CatalogTools({
         >
           {mode === "批量导入" ? (
             <>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => template.mutate()}
+                >
+                  下载 Excel 模板
+                </Button>
+                <Input
+                  className="sm:max-w-xs"
+                  type="file"
+                  aria-label="上传商品 Excel"
+                  accept=".xlsx"
+                  disabled={upload.isPending || task.isPending}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ""
+                    if (!file) return
+                    if (file.size > 2000000)
+                      return toast.error("文件不能超过 2 MB")
+                    if (text && !confirm("替换当前预览数据？")) return
+                    write("")
+                    upload.mutate(file)
+                  }}
+                />
+              </div>
               <Button
                 type="button"
                 variant="outline"
@@ -142,11 +199,12 @@ export function CatalogTools({
                   )
                 }
               >
-                下载模板
+                下载 TSV 模板
               </Button>
               <p>{header.split("\t").join(" · ")}</p>
               <textarea
                 rows={6}
+                disabled={upload.isPending}
                 className="w-full rounded-md border p-2"
                 aria-label="商品批量数据"
                 value={text}
@@ -201,50 +259,30 @@ export function CatalogTools({
   )
 }
 
-async function jpeg(file: File) {
-  if (
-    file.size > 10000000 ||
-    !["image/jpeg", "image/png", "image/webp"].includes(file.type)
-  )
-    throw new Error("请选择 10 MB 内 JPG、PNG 或 WebP 图片")
-  const image = await createImageBitmap(file)
-  try {
-    const ratio = Math.min(1, 1000 / Math.max(image.width, image.height))
-    const canvas = document.createElement("canvas")
-    canvas.width = Math.max(1, Math.round(image.width * ratio))
-    canvas.height = Math.max(1, Math.round(image.height * ratio))
-    const ctx = canvas.getContext("2d")
-    if (!ctx) throw new Error("无法处理图片")
-    ctx.fillStyle = "#fff"
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-    for (const quality of [0.86, 0.7, 0.5, 0.35]) {
-      const data = canvas.toDataURL("image/jpeg", quality).split(",")[1]
-      if (data.length <= 700000) return data
-    }
-    throw new Error("图片过大，请缩小后重试")
-  } finally {
-    image.close()
-  }
+export function useCover(id?: string | null) {
+  return useQuery({
+    queryKey: ["cover", id],
+    enabled: !!id,
+    staleTime: 300000,
+    queryFn: async () =>
+      (await ProductsService.cover({ path: { id: id ?? "" } })).data,
+  })
 }
 export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
   const [open, set] = useState(false)
   const path = { id: p.id }
   const cache = useQueryClient()
-  const cover = useQuery({
-    queryKey: ["cover", p.cover_id],
-    enabled: !!p.cover_id,
-    staleTime: 300000,
-    queryFn: async () =>
-      (await ProductsService.cover({ path: { id: p.cover_id ?? "" } })).data,
-  })
+  const cover = useCover(p.cover_id)
   const query = useQuery({
     queryKey: ["gallery", p.id],
     enabled: open,
     queryFn: async () => (await StudioService.gallery({ path })).data,
   })
+  const drag = useRef<number | null>(null)
   const change = useMutation({
-    mutationFn: async (input: File | string) => {
+    mutationFn: async (input: File | string | string[]) => {
+      if (Array.isArray(input))
+        return (await ProductsService.orderGallery({ path, body: input })).data
       if (typeof input === "string")
         return (await StudioService.removeImage({ path: { id: input } })).data
       return (
@@ -264,6 +302,16 @@ export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
       else handleError.call(toast.error, e)
     },
   })
+  function reorder(from: number, to: number) {
+    if (!locked && query.data && !change.isPending && from !== to)
+      change.mutate(
+        move(
+          query.data.map((img) => img.id ?? ""),
+          from,
+          to,
+        ),
+      )
+  }
   return (
     <Dialog open={open} onOpenChange={set}>
       <button
@@ -290,7 +338,8 @@ export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
       <DialogContent className="max-h-[85dvh] overflow-auto">
         <DialogTitle>{p.name} · 图库</DialogTitle>
         <DialogDescription>
-          最多 8 张，首张为主图。本地压缩至最长边 1000 像素，JPEG 白底。
+          最多 8 张，可拖动排序，首张为主图。本地压缩至最长边 1000 像素，JPEG
+          白底。
         </DialogDescription>
         {!locked && (
           <Input
@@ -312,14 +361,42 @@ export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
         ) : (
           <div className="grid grid-cols-2 gap-3">
             {query.data.map((img, i) => (
-              <div key={img.id}>
+              <fieldset
+                key={img.id}
+                draggable={!locked}
+                onDragStart={() => {
+                  drag.current = i
+                }}
+                onDragEnd={() => {
+                  drag.current = null
+                }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  if (drag.current !== null) reorder(drag.current, i)
+                }}
+              >
                 <img
+                  draggable={false}
                   className="aspect-square rounded-lg border object-contain"
                   alt={p.name}
                   src={`data:image/jpeg;base64,${img.data}`}
                 />
                 <div className="flex items-center justify-between text-sm">
-                  {i === 0 ? "主图" : `附图 ${i}`}
+                  {i === 0 ? (
+                    "主图"
+                  ) : locked ? (
+                    `附图 ${i}`
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => reorder(i, 0)}
+                    >
+                      设为主图
+                    </Button>
+                  )}
                   {!locked && (
                     <Button
                       size="sm"
@@ -334,7 +411,7 @@ export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
                     </Button>
                   )}
                 </div>
-              </div>
+              </fieldset>
             ))}
           </div>
         )}

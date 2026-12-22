@@ -71,6 +71,16 @@ export type Body_orders_preview = {
 };
 
 /**
+ * Body_products-preview_products
+ */
+export type Body_products_preview_products = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * DeskEntry
  */
 export type DeskEntry = {
@@ -110,6 +120,117 @@ export type Dispatch = {
      * Items
      */
     items: Array<Shipment>;
+};
+
+/**
+ * DraftContent
+ */
+export type DraftContent = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Category
+     */
+    category: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Variants
+     */
+    variants: Array<DraftVariant>;
+    /**
+     * Images
+     */
+    images: Array<string>;
+};
+
+/**
+ * DraftRef
+ */
+export type DraftRef = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Revision
+     */
+    revision: string;
+};
+
+/**
+ * DraftSummary
+ */
+export type DraftSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Revision
+     */
+    revision: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * DraftVariant
+ */
+export type DraftVariant = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Spec
+     */
+    spec: string;
+    /**
+     * Cost
+     */
+    cost: string;
+    /**
+     * Weight
+     */
+    weight: string;
+};
+
+/**
+ * DraftWrite
+ */
+export type DraftWrite = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Category
+     */
+    category: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Variants
+     */
+    variants: Array<DraftVariant>;
+    /**
+     * Images
+     */
+    images: Array<string>;
+    draft?: DraftRef | null;
 };
 
 /**
@@ -230,6 +351,10 @@ export type FxSync = {
  * GalleryImage
  */
 export type GalleryImage = {
+    /**
+     * Position
+     */
+    position?: number;
     /**
      * Id
      */
@@ -420,9 +545,40 @@ export type ProductBatch = {
 };
 
 /**
+ * ProductCreate
+ */
+export type ProductCreate = {
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Category
+     */
+    category?: string;
+    /**
+     * Variants
+     */
+    variants: Array<VariantBase>;
+    draft?: DraftRef | null;
+    /**
+     * Images
+     */
+    images?: Array<string>;
+};
+
+/**
  * ProductInput
  */
 export type ProductInput = {
+    /**
+     * Description
+     */
+    description?: string;
     /**
      * Name
      */
@@ -441,6 +597,10 @@ export type ProductInput = {
  * ProductPublic
  */
 export type ProductPublic = {
+    /**
+     * Description
+     */
+    description?: string;
     /**
      * Name
      */
@@ -2799,7 +2959,7 @@ export type productsReadProductsResponses = {
 export type productsReadProductsResponse = productsReadProductsResponses[keyof productsReadProductsResponses];
 
 export type productsCreateProductData = {
-    body: ProductInput;
+    body: ProductCreate;
     path?: never;
     query?: never;
     url: '/api/v1/products/';
@@ -2854,6 +3014,207 @@ export type productsCoverResponses = {
 };
 
 export type productsCoverResponse = productsCoverResponses[keyof productsCoverResponses];
+
+export type productsDownloadProductsTemplateData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/products/template';
+};
+
+export type productsDownloadProductsTemplateResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type productsPreviewProductsData = {
+    body: Body_products_preview_products;
+    path?: never;
+    query?: never;
+    url: '/api/v1/products/preview';
+};
+
+export type productsPreviewProductsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type productsPreviewProductsError = productsPreviewProductsErrors[keyof productsPreviewProductsErrors];
+
+export type productsPreviewProductsResponses = {
+    /**
+     * Response Products-Preview Products
+     *
+     * Successful Response
+     */
+    200: string;
+};
+
+export type productsPreviewProductsResponse = productsPreviewProductsResponses[keyof productsPreviewProductsResponses];
+
+export type productsDraftsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+    };
+    url: '/api/v1/products/drafts';
+};
+
+export type productsDraftsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type productsDraftsError = productsDraftsErrors[keyof productsDraftsErrors];
+
+export type productsDraftsResponses = {
+    /**
+     * Response Products-Drafts
+     *
+     * Successful Response
+     */
+    200: Array<DraftSummary>;
+};
+
+export type productsDraftsResponse = productsDraftsResponses[keyof productsDraftsResponses];
+
+export type productsSaveDraftData = {
+    body: DraftWrite;
+    path?: never;
+    query?: never;
+    url: '/api/v1/products/drafts';
+};
+
+export type productsSaveDraftErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type productsSaveDraftError = productsSaveDraftErrors[keyof productsSaveDraftErrors];
+
+export type productsSaveDraftResponses = {
+    /**
+     * Successful Response
+     */
+    200: DraftSummary;
+};
+
+export type productsSaveDraftResponse = productsSaveDraftResponses[keyof productsSaveDraftResponses];
+
+export type productsDeleteDraftData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query: {
+        /**
+         * Revision
+         */
+        revision: string;
+    };
+    url: '/api/v1/products/drafts/{id}';
+};
+
+export type productsDeleteDraftErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type productsDeleteDraftError = productsDeleteDraftErrors[keyof productsDeleteDraftErrors];
+
+export type productsDeleteDraftResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type productsDeleteDraftResponse = productsDeleteDraftResponses[keyof productsDeleteDraftResponses];
+
+export type productsReadDraftData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query: {
+        /**
+         * Revision
+         */
+        revision: string;
+    };
+    url: '/api/v1/products/drafts/{id}';
+};
+
+export type productsReadDraftErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type productsReadDraftError = productsReadDraftErrors[keyof productsReadDraftErrors];
+
+export type productsReadDraftResponses = {
+    /**
+     * Successful Response
+     */
+    200: DraftContent;
+};
+
+export type productsReadDraftResponse = productsReadDraftResponses[keyof productsReadDraftResponses];
+
+export type productsOrderGalleryData = {
+    /**
+     * Ids
+     */
+    body: Array<string>;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/products/{id}/gallery';
+};
+
+export type productsOrderGalleryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type productsOrderGalleryError = productsOrderGalleryErrors[keyof productsOrderGalleryErrors];
+
+export type productsOrderGalleryResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type productsOrderGalleryResponse = productsOrderGalleryResponses[keyof productsOrderGalleryResponses];
 
 export type productsDeleteProductData = {
     body?: never;

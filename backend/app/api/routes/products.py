@@ -1,22 +1,27 @@
+import base64
 import uuid
+from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response, UploadFile
 from sqlalchemy import select as sa_select
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import col, func, or_, select
+from sqlmodel import Field, SQLModel, col, func, or_, select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.models import (
     GalleryImage,
     Message,
     Product,
+    ProductDraft,
     ProductInput,
     ProductPublic,
     ProductsPublic,
     StockEntry,
     Variant,
+    get_datetime_utc,
 )
+from app.product_excel import product_template, read_sheet
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -123,6 +128,7 @@ def read_products(
                 .distinct(col(GalleryImage.product_id))
                 .order_by(
                     col(GalleryImage.product_id),
+                    col(GalleryImage.position),
                     col(GalleryImage.created_at),
                     col(GalleryImage.id),
                 )
@@ -197,6 +203,8 @@ def owned(session: SessionDep, current_user: CurrentUser, id: uuid.UUID) -> Prod
 def save(session: SessionDep, product: Product, body: ProductInput) -> ProductPublic:
     product.name = body.name
     product.category = body.category
+    if "description" in body.model_fields_set:
+        product.description = body.description
     previous = {v.code: v for v in product.variants}
     variants = []
     for item in body.variants:
@@ -215,11 +223,171 @@ def save(session: SessionDep, product: Product, body: ProductInput) -> ProductPu
     return with_stock(session, [product])[0]
 
 
-@router.post("/")
+class DraftVariant(SQLModel):
+    code: str = Field(max_length=64)
+    spec: str = Field(max_length=100)
+    cost: str = Field(max_length=24)
+    weight: str = Field(max_length=24)
+
+
+class DraftRef(SQLModel):
+    id: uuid.UUID
+    revision: uuid.UUID
+
+
+class DraftSummary(DraftRef):
+    title: str
+    updated_at: datetime
+
+
+class DraftContent(SQLModel):
+    name: str = Field(max_length=150)
+    category: str = Field(max_length=80)
+    description: str = Field(max_length=12000)
+    variants: list[DraftVariant] = Field(min_length=1, max_length=100)
+    images: list[str] = Field(max_length=8)
+
+
+class DraftWrite(DraftContent):
+    draft: DraftRef | None = None
+
+
+class ProductCreate(ProductInput):
+    draft: DraftRef | None = None
+    images: list[str] = Field(default_factory=list, max_length=8)
+
+
+def validate_images(images: list[str]) -> None:
+    for image in images:
+        try:
+            if len(image) > 700000:
+                raise ValueError
+            raw = base64.b64decode(image, validate=True)
+            if not raw.startswith(b"\xff\xd8\xff") or not raw.endswith(b"\xff\xd9"):
+                raise ValueError
+        except ValueError as exc:
+            raise HTTPException(422, "图片格式无效") from exc
+
+
+def checked_draft(
+    session: SessionDep, current_user: CurrentUser, ref: DraftRef
+) -> ProductDraft:
+    row = session.get(ProductDraft, ref.id, with_for_update=True)
+    if not row or row.owner_id != current_user.id:
+        raise HTTPException(404, "草稿不存在")
+    if row.revision != ref.revision:
+        raise HTTPException(409, "草稿已更新，请重新打开")
+    return row
+
+
+@router.get("/template")
+def download_products_template(_current_user: CurrentUser) -> Response:
+    return Response(
+        content=product_template(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=products.xlsx"},
+    )
+
+
+@router.post("/preview")
+def preview_products(file: UploadFile, _current_user: CurrentUser) -> str:
+    return read_sheet(file.file.read(2_000_001))
+
+
+@router.get("/drafts")
+def drafts(
+    session: SessionDep,
+    current_user: CurrentUser,
+    skip: Annotated[int, Query(ge=0)] = 0,
+) -> list[DraftSummary]:
+    rows = session.exec(
+        select(
+            ProductDraft.id,
+            ProductDraft.revision,
+            ProductDraft.title,
+            ProductDraft.updated_at,
+        )
+        .where(ProductDraft.owner_id == current_user.id)
+        .order_by(col(ProductDraft.updated_at).desc(), col(ProductDraft.id))
+        .offset(skip)
+        .limit(21)
+    )
+    return [
+        DraftSummary(id=i, revision=r, title=t, updated_at=d) for i, r, t, d in rows
+    ]
+
+
+@router.get("/drafts/{id}")
+def read_draft(
+    session: SessionDep, current_user: CurrentUser, id: uuid.UUID, revision: uuid.UUID
+) -> DraftContent:
+    return DraftContent.model_validate(
+        checked_draft(session, current_user, DraftRef(id=id, revision=revision)).content
+    )
+
+
+@router.post("/drafts", max_body_size=6_000_000)
+def save_draft(
+    session: SessionDep, current_user: CurrentUser, body: DraftWrite
+) -> DraftSummary:
+    validate_images(body.images)
+    row = (
+        checked_draft(session, current_user, body.draft)
+        if body.draft
+        else ProductDraft(owner_id=current_user.id, title=body.name, content={})
+    )
+    row.title = body.name.strip() or "未命名商品"
+    row.content = body.model_dump(exclude={"draft"})
+    row.updated_at = get_datetime_utc()
+    row.revision = uuid.uuid4()
+    session.add(row)
+    session.commit()
+    return DraftSummary.model_validate(row, from_attributes=True)
+
+
+@router.delete("/drafts/{id}")
+def delete_draft(
+    session: SessionDep, current_user: CurrentUser, id: uuid.UUID, revision: uuid.UUID
+) -> Message:
+    session.delete(
+        checked_draft(session, current_user, DraftRef(id=id, revision=revision))
+    )
+    session.commit()
+    return Message(message="草稿已删除")
+
+
+@router.put("/{id}/gallery")
+def order_gallery(
+    session: SessionDep, current_user: CurrentUser, id: uuid.UUID, ids: list[uuid.UUID]
+) -> Message:
+    owned(session, current_user, id)
+    images = {
+        image.id: image
+        for image in session.exec(
+            select(GalleryImage).where(GalleryImage.product_id == id)
+        )
+    }
+    if len(ids) != len(images) or set(ids) != set(images):
+        raise HTTPException(409, "图库已变化，请刷新后重试")
+    for index, image_id in enumerate(ids):
+        images[image_id].position = index
+    session.commit()
+    return Message(message="图片顺序已更新")
+
+
+@router.post("/", max_body_size=6_000_000)
 def create_product(
-    session: SessionDep, current_user: CurrentUser, body: ProductInput
+    session: SessionDep, current_user: CurrentUser, body: ProductCreate
 ) -> ProductPublic:
-    return save(session, Product(name=body.name, owner_id=current_user.id), body)
+    validate_images(body.images)
+    if body.draft:
+        session.delete(checked_draft(session, current_user, body.draft))
+    product = Product(name=body.name, owner_id=current_user.id)
+    session.add(product)
+    session.flush()
+    for index, data in enumerate(body.images):
+        session.add(GalleryImage(product_id=product.id, data=data, position=index))
+    return save(session, product, body)
 
 
 @router.put("/{id}")

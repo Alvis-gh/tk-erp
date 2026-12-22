@@ -50,3 +50,59 @@ test("无需店铺即可维护多个 SKU，搜索并删除商品", async ({ page
   await item.getByText("删除").click()
   await expect(page.getByText("没有匹配的商品")).toBeVisible()
 })
+
+test("保存图文草稿、生成组合、试算和建档", async ({ page }) => {
+  const code = `MAT${Date.now()}`
+  await page.goto("/products")
+  await page.getByRole("button", { name: "新增商品" }).click()
+  const d = page.getByRole("dialog")
+  await d.getByLabel("商品名称").fill(code)
+  await d.getByLabel("商品详情", { exact: true }).fill("## 旅行杯\n- **轻巧**")
+  const image = await page.screenshot({
+    clip: { x: 0, y: 0, width: 60, height: 60 },
+  })
+  await d.getByLabel("选择商品图片").setInputFiles(
+    ["a", "b"].map((name) => ({
+      name: `${name}.png`,
+      mimeType: "image/png",
+      buffer: image,
+    })),
+  )
+  await d.getByText("设为主图").click()
+  await d.getByText("保存草稿").click()
+  await expect(d).toHaveCount(0)
+  await page.reload()
+  await page.getByRole("button", { name: "草稿箱" }).click()
+  await d
+    .getByText(code, { exact: true })
+    .locator("../..")
+    .getByText("继续编辑")
+    .click()
+  await expect(d.locator("strong").filter({ hasText: "轻巧" })).toBeVisible()
+  await expect(d.getByRole("img", { name: "主图预览" })).toBeVisible()
+  await d.getByText(/批量生成 SKU/).click()
+  await d.getByLabel("编码前缀").fill(code)
+  await d.getByLabel("颜色 / 款式").fill("红，蓝，红")
+  await d.getByLabel("尺寸 / 容量").fill("S,M")
+  await d.getByLabel("统一成本").fill("12")
+  await d.getByLabel("统一重量").fill("100")
+  await d.getByText("生成组合（4）").click()
+  await expect(d.getByLabel("SKU 编码")).toHaveCount(4)
+  await d.getByText(/六国定价与利润试算/).click()
+  await expect(d.getByText("¥15.00", { exact: true })).toBeVisible()
+  await d.getByLabel("马来西亚 · MYR").fill("1.5")
+  await d.getByLabel("拟售标价 · MYR").fill("10")
+  await expect(d.getByText(/折后利润 ¥3.00/)).toBeVisible()
+  await d.getByText("保存商品").click()
+  const row = page.getByRole("article").filter({ hasText: code })
+  await expect(row).toContainText("4 个 SKU")
+  await row.locator("img").click()
+  await d.getByText("设为主图").click()
+  await expect(page.getByText("图片顺序已更新")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "草稿箱" }).click()
+  await expect(d.getByText("暂无草稿")).toBeVisible()
+  await page.keyboard.press("Escape")
+  page.once("dialog", (e) => e.accept())
+  await row.getByText("删除").click()
+})

@@ -1,4 +1,3 @@
-import base64
 import os
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -9,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlmodel import Field, SQLModel, col, select
 
 from app.api.deps import CurrentUser, SessionDep
-from app.api.routes.products import commit_product, owned
+from app.api.routes.products import commit_product, owned, validate_images
 from app.models import (
     Activity,
     DeskEntry,
@@ -81,7 +80,9 @@ def write_entry(
         if not entry or entry.owner_id != current_user.id or entry.kind != body.kind:
             raise HTTPException(404, "记录不存在")
     else:
-        entry = DeskEntry(owner_id=current_user.id, kind=body.kind)
+        entry = DeskEntry(
+            owner_id=current_user.id, kind=body.kind, title=body.title, details=d
+        )
     entry.title = body.title.strip()
     entry.details = d
     entry.updated_at = get_datetime_utc()
@@ -113,7 +114,10 @@ def import_products(
         raise HTTPException(422, "一次最多导入 500 个 SKU")
     for item in body.products:
         product = Product(
-            owner_id=current_user.id, name=item.name, category=item.category
+            owner_id=current_user.id,
+            name=item.name,
+            category=item.category,
+            description=item.description,
         )
         product.variants = [
             Variant(**v.model_dump(), product_id=product.id, owner_id=current_user.id)
@@ -154,7 +158,11 @@ def gallery(
         session.exec(
             select(GalleryImage)
             .where(GalleryImage.product_id == id)
-            .order_by(GalleryImage.created_at)
+            .order_by(
+                col(GalleryImage.position),
+                col(GalleryImage.created_at),
+                col(GalleryImage.id),
+            )
         )
     )
 
@@ -168,12 +176,7 @@ def add_image(
     session: SessionDep, current_user: CurrentUser, id: UUID, body: Picture
 ) -> Message:
     owned(session, current_user, id)
-    try:
-        raw = base64.b64decode(body.data, validate=True)
-        if not raw.startswith(b"\xff\xd8\xff") or not raw.endswith(b"\xff\xd9"):
-            raise ValueError
-    except ValueError:
-        raise HTTPException(422, "图片格式无效")
+    validate_images([body.data])
     if (
         len(
             session.exec(

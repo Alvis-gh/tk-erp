@@ -214,7 +214,12 @@ def test_sales(
         headers=a,
         json={**body, "mode": "simulation", "orders": [{**order, "number": "sim"}]},
     ).is_success
-    assert ship(listing()[0]).is_success
+    simulation = listing()[0]
+    assert ship(simulation).is_success
+    assert stock() == (3, 0, 3)
+    assert act(simulation, "deliver").is_success
+    assert act(simulation, "refund", reason="模拟退款", refund_cents=1000).is_success
+    assert act(simulation, "return", reason="模拟退货").is_success
     assert stock() == (3, 0, 3)
     period = {
         "start": str(date.today() - timedelta(days=2)),
