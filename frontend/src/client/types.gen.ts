@@ -380,7 +380,7 @@ export type Exercise = {
     /**
      * Fault
      */
-    fault?: 'none' | 'state' | 'expired_refresh' | 'bad_signature';
+    fault?: 'none' | 'state' | 'expired_refresh' | 'bad_signature' | 'wrong_warehouse';
 };
 
 /**

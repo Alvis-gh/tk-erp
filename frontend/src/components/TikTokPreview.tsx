@@ -111,8 +111,9 @@ export function TikTokPreview() {
                   {p.skus.map((s) => (
                     <p key={s.id} className="text-muted-foreground mt-1">
                       {s.seller_sku || "无商家编码"} · 平台库存{" "}
-                      {s.inventory?.reduce((n, w) => n + w.quantity, 0) ??
-                        "未知"}{" "}
+                      {s.inventory?.length
+                        ? s.inventory.reduce((n, w) => n + w.quantity, 0)
+                        : "未知"}{" "}
                       ·{" "}
                       {s.seller_sku && data.matched.includes(s.seller_sku)
                         ? "已匹配"

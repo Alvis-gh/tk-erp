@@ -164,13 +164,14 @@ def test_offline_exercise(
     ]:
         result = client.post(endpoint, headers=headers, json={**body, "fault": fault})
         assert result.status_code == 502 and msg in result.json()["detail"]
-    for bad in [
+    invalid_inputs: list[dict[str, object]] = [
         {"target": -1},
         {"initial": 1.5},
         {"sku": " "},
         {"title": "  "},
         {"host": "https://test.invalid"},
-    ]:
+    ]
+    for bad in invalid_inputs:
         assert (
             client.post(endpoint, headers=headers, json={**body, **bad}).status_code
             == 422
@@ -241,3 +242,109 @@ def test_no_automatic_listing_replay() -> None:
                 "/product/202309/products", {}, {"save_mode": "LISTING"}
             )
     assert attempts == 1
+
+
+@pytest.mark.parametrize(
+    "field", ["product", "sku", "seller", "warehouse", "quantity", "duplicate"]
+)
+def test_readback_identity(monkeypatch: pytest.MonkeyPatch, field: str) -> None:
+    from app.tiktok_mock import Exercise, exercise
+
+    request = Reader.request
+
+    def altered(
+        self: Reader,
+        path: str,
+        query: dict[str, str],
+        payload: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        data = request(self, path, query, payload)
+        if path.endswith("/70003") and data["skus"][0]["inventory"][0]["quantity"] == 9:
+            sku = data["skus"][0]
+            if field == "product":
+                data["id"] = "70004"
+            elif field == "sku":
+                sku["id"] = "80004"
+            elif field == "seller":
+                sku["seller_sku"] = "OTHER"
+            elif field == "warehouse":
+                sku["inventory"][0]["warehouse_id"] = "102"
+            elif field == "quantity":
+                sku["inventory"][0]["quantity"] = 10
+            else:
+                sku["inventory"] *= 2
+        return data
+
+    monkeypatch.setattr(Reader, "request", altered)
+    with pytest.raises(PlatformError, match="库存回读"):
+        exercise(Exercise(market="SG", title="Mug", sku="CUP", initial=3, target=9))
+
+
+def test_bad_refresh_does_not_replace_grant() -> None:
+    from app.tiktok_flow import Authorization, Tokens
+
+    def grant(_path: str, params: dict[str, str]) -> Tokens:
+        initial = "auth_code" in params
+        return Tokens.model_validate(
+            {
+                "access_token": "a",
+                "refresh_token": "valid" if initial else "invalid",
+                "access_token_expire_in": 10,
+                "refresh_token_expire_in": 50,
+            }
+        )
+
+    auth = Authorization(grant)
+    auth.callback(auth.state, "code")
+    original = auth.tokens
+    with pytest.raises(PlatformError):
+        auth.access(10)
+    assert auth.tokens is original
+
+
+def test_same_second_conflict() -> None:
+    from app.tiktok_flow import Inbox
+
+    inbox = Inbox("1", "key", "local")
+
+    def send(raw: bytes) -> str:
+        return inbox.receive(raw, hmac.digest(b"local", b"key" + raw, "sha256").hex())
+
+    raw = b'{"type":1,"shop_id":"1","tts_notification_id":"10","timestamp":100,"data":{"order_id":"2","order_status":"UNPAID","update_time":100}}'
+    assert send(raw) == "accepted"
+    with pytest.raises(PlatformError, match="状态冲突"):
+        send(raw.replace(b'"10"', b'"11"').replace(b"UNPAID", b"AWAITING_SHIPMENT"))
+    assert inbox.orders["2"].order_status == "UNPAID"
+
+
+def test_created_listing_visible_across_pages() -> None:
+    from app.tiktok_mock import mock_transport
+
+    creds = Credentials("demo", "test", "local")
+    with httpx.Client(
+        transport=mock_transport(creds, "MY", "normal"), base_url="https://test.invalid"
+    ) as client:
+        reader = Reader(client, creds, page_size=1)
+        cipher = reader.shops()[0].cipher
+        created = reader.request(
+            "/product/202309/products",
+            {"shop_cipher": cipher},
+            {
+                "save_mode": "LISTING",
+                "title": "Demo",
+                "main_images": [{"uri": "demo"}],
+                "category_id": "1",
+                "skus": [
+                    {
+                        "seller_sku": "CUP",
+                        "price": {"currency": "MYR", "amount": "2"},
+                        "inventory": [{"warehouse_id": "101", "quantity": 3}],
+                    }
+                ],
+            },
+        )
+        assert [p.id for p in reader.products(cipher)] == [
+            "70001",
+            "70002",
+            created["product_id"],
+        ]

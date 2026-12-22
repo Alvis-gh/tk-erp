@@ -46,7 +46,11 @@ class Preview(BaseModel):
 
 
 def mock_transport(
-    creds: Credentials, market: Market, scenario: Scenario
+    creds: Credentials,
+    market: Market,
+    scenario: Scenario,
+    *,
+    wrong_warehouse: bool = False,
 ) -> httpx.MockTransport:
     currency, amount = MARKETS[market]
     cipher = "demo-" + market
@@ -150,6 +154,7 @@ def mock_transport(
                 status="PENDING",
                 skus=[{**sku, "id": "80003"}],
             )
+            products.append(created)
             return ok(
                 {
                     "product_id": created["id"],
@@ -169,30 +174,28 @@ def mock_transport(
                 or stock["quantity"] < 0
             ):
                 return httpx.Response(400)
+            if wrong_warehouse:
+                stock["warehouse_id"] = "102"
             created["skus"][0]["inventory"] = [stock]
             return ok({})
-        if (
-            created
-            and path == "/product/202309/products/70003"
-            and request.method == "GET"
-        ):
-            return ok(created)
         if path in {PRODUCTS, ORDERS} and request.method == "POST":
             key, rows = (
                 ("products", products) if path == PRODUCTS else ("orders", orders)
             )
             token = params.get("page_token", "")
-            if token not in ("", "next+/="):
+            offsets = {"": 0, **{f"next{i}+/=": i for i in range(1, len(rows))}}
+            if token not in offsets:
                 return httpx.Response(400)
-            start = 1 if token else 0
+            start = offsets[token]
             end = start + int(params["page_size"])
+            cursor = f"next{end}+/=" if end < len(rows) else ""
+            if scenario == "repeat_cursor":
+                cursor = "next1+/="
             return ok(
                 {
                     key: rows[start:end],
                     "total_count": len(rows),
-                    "next_page_token": "next+/="
-                    if end < len(rows) or scenario == "repeat_cursor"
-                    else "",
+                    "next_page_token": cursor,
                 }
             )
         for product in products:
@@ -235,7 +238,9 @@ class Exercise(BaseModel):
     sku: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
     initial: int = Field(ge=0, le=999999, strict=True)
     target: int = Field(ge=0, le=999999, strict=True)
-    fault: Literal["none", "state", "expired_refresh", "bad_signature"] = "none"
+    fault: Literal[
+        "none", "state", "expired_refresh", "bad_signature", "wrong_warehouse"
+    ] = "none"
 
 
 class Outcome(BaseModel):
@@ -291,12 +296,41 @@ def authorize(fault: str) -> Credentials:
     return Credentials(key, secret, renewed)
 
 
+def verify_listing(
+    product: Product,
+    product_id: str,
+    sku_id: str,
+    body: Exercise,
+    expected: int,
+    stage: str,
+) -> None:
+    # This exercise creates exactly one SKU with a single warehouse allocation.
+    if (
+        product.id != product_id
+        or product.title != body.title
+        or len(product.skus) != 1
+    ):
+        raise PlatformError(stage + "回读不一致：商品或规格不匹配")
+    sku = product.skus[0]
+    if sku.id != sku_id or sku.seller_sku != body.sku:
+        raise PlatformError(stage + "回读不一致：SKU 不匹配")
+    if len(sku.inventory) != 1 or sku.inventory[0].warehouse_id != "101":
+        raise PlatformError(stage + "回读不一致：仓库不匹配")
+    if sku.inventory[0].quantity != expected:
+        raise PlatformError(stage + "回读不一致：数量不匹配")
+
+
 def exercise(body: Exercise) -> Outcome:
     creds = authorize(body.fault)
     currency, amount = MARKETS[body.market]
     with httpx.Client(
         base_url="https://tiktok.invalid",
-        transport=mock_transport(creds, body.market, "normal"),
+        transport=mock_transport(
+            creds,
+            body.market,
+            "normal",
+            wrong_warehouse=body.fault == "wrong_warehouse",
+        ),
         trust_env=False,
     ) as client:
         reader = Reader(client, creds)
@@ -323,11 +357,24 @@ def exercise(body: Exercise) -> Outcome:
                 ],
             },
         )
-        path = base + "/" + created["product_id"]
+        product_id = created.get("product_id")
+        refs = created.get("skus")
+        if (
+            not isinstance(product_id, str)
+            or not product_id.isdecimal()
+            or not isinstance(refs, list)
+            or len(refs) != 1
+            or not isinstance(refs[0], dict)
+            or refs[0].get("seller_sku") != body.sku
+        ):
+            raise PlatformError("刊登响应缺少匹配的商品或 SKU")
+        sku_id = refs[0].get("id")
+        if not isinstance(sku_id, str) or not sku_id.isdecimal():
+            raise PlatformError("刊登响应缺少 SKU 编号")
+        path = base + "/" + product_id
         before = Product.model_validate(reader.request(path, params))
+        verify_listing(before, product_id, sku_id, body, body.initial, "刊登")
         sku = before.skus[0]
-        if sku.seller_sku != body.sku or sku.inventory[0].quantity != body.initial:
-            raise PlatformError("刊登数据回读不一致")
         reader.request(
             path + "/inventory/update",
             params,
@@ -341,8 +388,7 @@ def exercise(body: Exercise) -> Outcome:
             },
         )
         after = Product.model_validate(reader.request(path, params))
-        if after.skus[0].inventory[0].quantity != body.target:
-            raise PlatformError("库存回读不一致")
+        verify_listing(after, product_id, sku_id, body, body.target, "库存")
 
         inbox = Inbox(shop.id, creds.key, creds.secret)
         now = int(time.time())

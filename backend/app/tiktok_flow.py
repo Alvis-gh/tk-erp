@@ -5,7 +5,7 @@ import secrets
 from collections.abc import Callable
 from typing import Literal
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, field_validator
 
 from app.tiktok import PlatformError
 
@@ -15,6 +15,13 @@ class Tokens(BaseModel):
     refresh_token: SecretStr
     access_token_expire_in: int
     refresh_token_expire_in: int
+
+    @field_validator("access_token", "refresh_token")
+    @classmethod
+    def non_empty(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value().strip():
+            raise ValueError("令牌不能为空")
+        return value
 
 
 class Authorization:
@@ -42,15 +49,19 @@ class Authorization:
         if tokens.access_token_expire_in <= now:
             if tokens.refresh_token_expire_in <= now:
                 raise PlatformError("刷新令牌已过期，需要重新授权")
-            self.tokens = tokens = self.exchange(
+            renewed = self.exchange(
                 "/api/v2/token/refresh",
                 {
                     "grant_type": "refresh_token",
                     "refresh_token": tokens.refresh_token.get_secret_value(),
                 },
             )
-            if tokens.access_token_expire_in <= now:
+            if (
+                renewed.access_token_expire_in <= now
+                or renewed.refresh_token_expire_in <= now
+            ):
                 raise PlatformError("续期未返回有效令牌")
+            self.tokens = tokens = renewed
         return tokens.access_token.get_secret_value()
 
 
@@ -91,9 +102,15 @@ class Inbox:
             raise PlatformError("订单通知店铺不匹配")
         if message.tts_notification_id in self.seen:
             return "duplicate"
-        self.seen.add(message.tts_notification_id)
         change = message.data
         previous = self.orders.get(change.order_id)
+        if (
+            previous
+            and previous.update_time == change.update_time
+            and previous.order_status != change.order_status
+        ):
+            raise PlatformError("同一秒内订单状态冲突，请重新查询订单")
+        self.seen.add(message.tts_notification_id)
         if previous and previous.update_time >= change.update_time:
             return "stale"
         self.orders[change.order_id] = change

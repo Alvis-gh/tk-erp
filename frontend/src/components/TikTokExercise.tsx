@@ -9,6 +9,7 @@ const faults = {
   none: "正常流程",
   state: "授权回调不匹配",
   expired_refresh: "刷新令牌过期",
+  wrong_warehouse: "仓库回读不匹配",
   bad_signature: "通知正文被改动",
 }
 const delivery: Record<string, string> = {
@@ -137,7 +138,7 @@ export function TikTokExercise({ market }: { market: Exercise["market"] }) {
             [
               "02　商品刊登",
               result.product.title,
-              `${result.product.skus[0].seller_sku} · 模拟待审核`,
+              `${result.product.skus[0].seller_sku} · ${result.product.status === "PENDING" ? "模拟待审核" : result.product.status}`,
             ],
             [
               "03　库存回读",
