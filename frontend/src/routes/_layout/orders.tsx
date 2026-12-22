@@ -10,6 +10,7 @@ import {
 } from "@/client"
 import { Batch } from "@/components/Orders/Batch"
 import { amount, cents, Editor, labels } from "@/components/Orders/Editor"
+import { OrderLab } from "@/components/Orders/OrderLab"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -314,6 +315,7 @@ function Orders() {
           </div>
         )}
       </div>
+      <OrderLab userId={user?.id} />
       <div className="panel flex flex-wrap items-center gap-2 p-3">
         {Object.entries({
           "": "全部",

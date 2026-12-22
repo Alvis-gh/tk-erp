@@ -548,6 +548,175 @@ export type Item = {
 };
 
 /**
+ * LabCommand
+ */
+export type LabCommand = {
+    /**
+     * Action
+     */
+    action: 'sync' | 'reset' | 'generate' | 'pay' | 'map' | 'restock' | 'ship' | 'deliver' | 'cancel' | 'refund' | 'return' | 'approve' | 'reject' | 'send_back' | 'receive';
+    /**
+     * Revision
+     */
+    revision?: string | null;
+    /**
+     * Order Id
+     */
+    order_id?: string;
+    /**
+     * Provider
+     */
+    provider?: '1001' | '1002';
+    /**
+     * Tracking
+     */
+    tracking?: string;
+    /**
+     * Reason
+     */
+    reason?: string;
+    /**
+     * Mapped Sku
+     */
+    mapped_sku?: string;
+};
+
+/**
+ * LabEvent
+ */
+export type LabEvent = {
+    /**
+     * At
+     */
+    at?: string;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * LabOrder
+ */
+export type LabOrder = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Package Id
+     */
+    package_id: string;
+    /**
+     * State
+     */
+    state: 'unpaid' | 'unmatched' | 'short' | 'ready' | 'shipped' | 'delivered' | 'cancelled' | 'review' | 'returning' | 'in_transit' | 'refunded' | 'returned';
+    /**
+     * Seller Sku
+     */
+    seller_sku: string;
+    /**
+     * Sku
+     */
+    sku: string;
+    /**
+     * Quantity
+     */
+    quantity: number;
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Amount
+     */
+    amount: string;
+    /**
+     * Tracking
+     */
+    tracking?: string;
+    /**
+     * Return Tracking
+     */
+    return_tracking?: string;
+    /**
+     * Provider
+     */
+    provider?: string;
+    /**
+     * Request
+     */
+    request?: 'refund' | 'return' | null;
+    /**
+     * Reason
+     */
+    reason?: string;
+    /**
+     * Refund
+     */
+    refund?: string;
+    /**
+     * Return Id
+     */
+    return_id?: string;
+    /**
+     * Events
+     */
+    events?: Array<LabEvent>;
+};
+
+/**
+ * LabResult
+ */
+export type LabResult = {
+    state: LabState;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Available
+     */
+    available: {
+        [key: string]: number;
+    };
+};
+
+/**
+ * LabState
+ */
+export type LabState = {
+    /**
+     * Revision
+     */
+    revision?: string | null;
+    /**
+     * Generated
+     */
+    generated?: number;
+    /**
+     * Stock
+     */
+    stock?: {
+        [key: string]: number;
+    };
+    /**
+     * Orders
+     */
+    orders?: {
+        [key: string]: LabOrder;
+    };
+    /**
+     * Last Sync
+     */
+    last_sync?: string | null;
+    /**
+     * Alias
+     */
+    alias?: string;
+};
+
+/**
  * Message
  */
 export type Message = {
@@ -2747,6 +2916,66 @@ export type fxRefreshResponses = {
 };
 
 export type fxRefreshResponse = fxRefreshResponses[keyof fxRefreshResponses];
+
+export type ordersReadLabData = {
+    body?: never;
+    path: {
+        /**
+         * Market
+         */
+        market: 'MY' | 'TH' | 'VN' | 'PH' | 'SG' | 'ID';
+    };
+    query?: never;
+    url: '/api/v1/orders/lab/{market}';
+};
+
+export type ordersReadLabErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type ordersReadLabError = ordersReadLabErrors[keyof ordersReadLabErrors];
+
+export type ordersReadLabResponses = {
+    /**
+     * Successful Response
+     */
+    200: LabResult;
+};
+
+export type ordersReadLabResponse = ordersReadLabResponses[keyof ordersReadLabResponses];
+
+export type ordersRunLabData = {
+    body: LabCommand;
+    path: {
+        /**
+         * Market
+         */
+        market: 'MY' | 'TH' | 'VN' | 'PH' | 'SG' | 'ID';
+    };
+    query?: never;
+    url: '/api/v1/orders/lab/{market}';
+};
+
+export type ordersRunLabErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type ordersRunLabError = ordersRunLabErrors[keyof ordersRunLabErrors];
+
+export type ordersRunLabResponses = {
+    /**
+     * Successful Response
+     */
+    200: LabResult;
+};
+
+export type ordersRunLabResponse = ordersRunLabResponses[keyof ordersRunLabResponses];
 
 export type ordersDownloadTemplateData = {
     body?: never;

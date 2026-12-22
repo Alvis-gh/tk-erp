@@ -5,6 +5,7 @@ from app.api.routes import (
     fx,
     inventory,
     login,
+    order_lab,
     orders,
     private,
     products,
@@ -22,6 +23,7 @@ api_router.include_router(users.router)
 api_router.include_router(utils.router)
 api_router.include_router(fx.router)
 business = APIRouter(dependencies=[Depends(check_write_access)])
+business.include_router(order_lab.router)
 business.include_router(orders.router)
 business.include_router(studio.router)
 business.include_router(shops.router)

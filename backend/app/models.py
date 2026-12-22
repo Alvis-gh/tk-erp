@@ -674,3 +674,13 @@ class FxSync(SQLModel, table=True):
     success: int = Field(default=0, sa_type=BigInteger)
     retry_at: int = Field(default=0, sa_type=BigInteger)
     failed: bool = False
+
+
+class OrderLab(SQLModel, table=True):
+    """Private simulation snapshot, deliberately separate from accounting and stock."""
+
+    owner_id: uuid.UUID = Field(
+        primary_key=True, foreign_key="user.id", ondelete="CASCADE"
+    )
+    market: str = Field(primary_key=True, max_length=2)
+    snapshot: dict[str, object] = Field(sa_type=JSON)

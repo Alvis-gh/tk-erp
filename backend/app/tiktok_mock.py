@@ -4,6 +4,7 @@ import hmac
 import json
 import secrets
 import time
+from collections.abc import Callable
 from typing import Any, Literal
 
 import httpx
@@ -52,6 +53,8 @@ def mock_transport(
     scenario: Scenario,
     *,
     wrong_warehouse: bool = False,
+    order_feed: list[dict[str, Any]] | None = None,
+    operation: Callable[[str, dict[str, Any]], dict[str, Any]] | None = None,
 ) -> httpx.MockTransport:
     currency, amount = MARKETS[market]
     cipher = "demo-" + market
@@ -90,6 +93,8 @@ def mock_transport(
             zip(products, ["AWAITING_SHIPMENT", "UNPAID"], strict=True)
         )
     ]
+    if order_feed is not None:
+        orders = order_feed
     created: dict[str, Any] = {}
     throttled = False
 
@@ -137,6 +142,12 @@ def mock_transport(
             )
         if params.get("shop_cipher") != cipher:
             return httpx.Response(403)
+        if (
+            operation
+            and request.method == "POST"
+            and path.startswith(("/fulfillment/", "/return_refund/"))
+        ):
+            return ok(operation(path, json.loads(request.content)))
         if path == "/product/202309/products" and request.method == "POST":
             payload = json.loads(request.content)
             if (
