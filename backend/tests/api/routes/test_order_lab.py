@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -8,7 +9,9 @@ from sqlmodel import Session, func, select
 
 from app.core.config import settings
 from app.models import Sale, Shop, StockEntry
-from app.order_lab import BAG, CUP
+from app.order_lab import BAG, CUP, LabCommand, LabState, execute
+from app.tiktok import Market
+from app.tiktok_mock import MARKETS
 
 base = settings.API_V1_STR + "/orders/lab/"
 
@@ -136,3 +139,102 @@ def test_race(client: TestClient, normal_user_token_headers: dict[str, str]) -> 
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(send, range(2))) == [200, 409]
     assert client.get(url, headers=headers).json()["state"]["stock"][CUP] == 10
+
+
+def test_fulfilment(
+    client: TestClient, normal_user_token_headers: dict[str, str]
+) -> None:
+    url = base + "VN"
+    headers = normal_user_token_headers
+
+    def read() -> dict[str, Any]:
+        return dict(client.get(url, headers=headers).json()["state"])
+
+    def run(
+        action: str, order_id: str = "91001", fail: bool = False, **fields: Any
+    ) -> dict[str, Any]:
+        before = read()
+        response = client.post(
+            url,
+            headers=headers,
+            json=dict(
+                action=action, revision=before["revision"], order_id=order_id, **fields
+            ),
+        )
+        if fail:
+            assert response.status_code == 422
+            assert before == read()
+            return before
+        assert response.status_code == 200, response.text
+        return dict(response.json()["state"])
+
+    run("reset")
+    state = run("multi")
+    rows = state["orders"]
+    assert rows["91001"]["quantity"] == 2 and rows["91001-1"]["state"] == "short"
+    assert sum(int(rows[k]["amount"]) for k in ("91001", "91001-1")) == 189000
+    run("ship", tracking="NO", fail=True)
+    run("split")
+    run("restock", "90002")
+    run("merge", merge_with="90002", fail=True)
+    run("merge", merge_with="90005")
+    run("split", "90001")
+    rows = run("sync")["orders"]
+    assert len(rows) == 8 and rows["90001-S"]["quantity"] == 1
+    batch = [
+        {"package_id": rows[k]["package_id"], "tracking": "PKG"}
+        for k in ("91001", "90001")
+    ]
+    run("batch", packages=batch, fail=True)
+    batch[1]["tracking"] = "PKG2"
+    state = run("batch", packages=batch)
+    assert state["stock"][CUP] == 8 and state["orders"]["90005"]["tracking"] == "PKG"
+    assert run("deliver")["orders"]["90005"]["state"] == "delivered"
+    run("return", units=3, reason="bad", fail=True)
+    run("return", units=1, reason="bad")
+    run("approve")
+    run("send_back", tracking="RET")
+    state = run("receive")
+    assert state["stock"][CUP] == 9 and state["orders"]["91001"]["refund"] == "63000"
+    run("refund", units=2, reason="bad", fail=True)
+    run("refund", units=1, reason="bad")
+    state = run("approve")
+    assert state["stock"][CUP] == 9 and state["orders"]["91001"]["refund"] == "126000"
+    run("approve", fail=True)
+    run("reset")
+
+
+@pytest.mark.parametrize("market", MARKETS)
+def test_partial_round_trip(market: Market) -> None:
+    state = LabState()
+    execute(state, market, LabCommand(action="multi"))
+    row = state.orders["91001"]
+    bag = state.orders["91001-1"]
+    execute(state, market, LabCommand(action="restock", order_id=bag.id))
+    assert bag.state == "ready" and state.orders["90002"].state == "short"
+    assert Decimal(row.amount) + Decimal(bag.amount) == Decimal(MARKETS[market][1])
+    for action in (
+        "ship",
+        "deliver",
+        "refund",
+        "approve",
+        "return",
+        "approve",
+        "send_back",
+        "receive",
+        "sync",
+    ):
+        execute(
+            state,
+            market,
+            LabCommand(
+                action=action,
+                order_id=row.id,
+                tracking="RET" if action == "send_back" else "SHIP",
+                units=1,
+                reason="test",
+            ),
+        )
+    assert row.refund == row.amount and row.returned_units == 1
+    assert state.stock[CUP] == 11 and state.stock[BAG] == 0
+    assert state.orders[bag.id].state == "delivered"

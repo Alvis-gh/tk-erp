@@ -1,8 +1,10 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from io import BytesIO
+from typing import Any
 from uuid import uuid4
 
+import httpx2
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
@@ -23,7 +25,7 @@ def test_excel(client: TestClient, superuser_token_headers: dict[str, str]) -> N
     sheet.append(["001", "BLUE", 2, 3.12, "USD", 7.12, 2, 1])
     sheet.append(["001", "RED", 1, 4, "USD", 7.12, 2, 1])
 
-    def preview():
+    def preview() -> httpx2.Response:
         buffer = BytesIO()
         book.save(buffer)
         return client.post(
@@ -59,10 +61,10 @@ def test_sales(
     member = normal_user_token_headers
     code = uuid4().hex.upper()
 
-    def create(path: str, body: dict):
+    def create(path: str, body: dict[str, Any]) -> dict[str, Any]:
         res = client.post(root + path, headers=a, json=body)
         assert res.status_code == 200, res.text
-        return res.json()
+        return dict(res.json())
 
     shop = create("/shops/", {"name": "测试", "shop_code": code, "market": "MY"})
     product = create(
@@ -85,14 +87,14 @@ def test_sales(
     }
     create("/inventory/movements", movement)
 
-    def sold():
+    def sold() -> int:
         return next(
-            r["sold_30d"]
+            int(r["sold_30d"])
             for r in client.get(f"{inventory}/{warehouse}/stock", headers=a).json()
             if r["id"] == sku
         )
 
-    def stock():
+    def stock() -> tuple[int, int, int]:
         r = next(
             r
             for r in client.get(f"{inventory}/{warehouse}/stock", headers=a).json()
@@ -115,7 +117,7 @@ def test_sales(
         "orders": [order],
     }
 
-    def submit(n: str):
+    def submit(n: str) -> httpx2.Response:
         return client.post(
             orders, headers=a, json={**body, "orders": [{**order, "number": n}]}
         )
@@ -131,17 +133,17 @@ def test_sales(
     )
     assert stock() == (3, 0, 3)
 
-    def listing():
-        return client.get(orders, headers=a, params={"shop_id": shop["id"]}).json()[
-            "data"
-        ]
+    def listing() -> list[dict[str, Any]]:
+        return list(
+            client.get(orders, headers=a, params={"shop_id": shop["id"]}).json()["data"]
+        )
 
     with ThreadPoolExecutor(2) as pool:
         responses = list(pool.map(submit, ["first", "second"]))
     assert sorted(r.status_code for r in responses) == [200, 409]
     sale = listing()[0]
 
-    def act(s: dict, action: str, **kw: object):
+    def act(s: dict[str, Any], action: str, **kw: object) -> httpx2.Response:
         return client.post(
             orders + s["id"] + "/action", headers=a, json={"action": action, **kw}
         )
@@ -171,12 +173,12 @@ def test_sales(
     assert act(sale, "ship").status_code == 422
     assert stock() == (3, 2, 1)
 
-    def ship(s: dict):
+    def ship(s: dict[str, Any]) -> httpx2.Response:
         return act(s, "ship", carrier="物流", tracking="A001")
 
     shipment = {"id": sale["id"], "tracking": "A001", "carrier": "物流"}
 
-    def dispatch(items):
+    def dispatch(items: list[dict[str, Any]]) -> httpx2.Response:
         return client.post(orders + "dispatch", headers=a, json={"items": items})
 
     assert dispatch([shipment, shipment]).status_code == 422
@@ -193,6 +195,15 @@ def test_sales(
     row = act(
         sale, "fees", **fees, expenses={"creator": 200, "ads": 300}, payout=6500
     ).json()
+    period = {
+        "start": str(date.today() - timedelta(days=2)),
+        "end": str(date.today() + timedelta(days=2)),
+        "shop_id": shop["id"],
+    }
+    costs = client.get(orders + "report", headers=a, params=period).json()["totals"][
+        "breakdown"
+    ]
+    assert costs["creator"] == 200 and costs["ads"] == 300
     assert row["expected_payout"] == 6800 and row["profit_cny"] == 3930
     assert act(sale, "fees", **fees, expenses={}).json()["profit_cny"] == 4730
     assert ship(sale).status_code == 409
@@ -231,12 +242,8 @@ def test_sales(
     assert act(simulation, "refund", reason="模拟退款", refund_cents=1000).is_success
     assert act(simulation, "return", reason="模拟退货").is_success
     assert stock() == (3, 0, 3)
-    period = {
-        "start": str(date.today() - timedelta(days=2)),
-        "end": str(date.today() + timedelta(days=2)),
-        "shop_id": shop["id"],
-    }
     report = client.get(orders + "report", headers=a, params=period).json()
+    assert report["totals"]["losses"] == 1 and report["totals"]["loss_amount"] == 350
     assert report["totals"]["orders"] == 1 and report["totals"]["profit"] == -350
     assert (
         client.get(orders + "report", headers=member, params=period).json()["totals"][

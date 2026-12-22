@@ -11,19 +11,19 @@ test("复用素材、按父类检索并检查分段运费和站点利润", async
   await d.getByLabel("品牌", { exact: true }).fill(`测试${code}`)
   await d.getByText(/素材中心/).click()
   await d.getByLabel("保存到文件夹").fill(code)
+  await d.getByLabel("文字水印").fill("Demo")
+  await d.getByLabel("水印位置").selectOption("居中")
   await d.getByLabel("合并为拼图").check()
   const buffer = await page.screenshot({
     clip: { x: 0, y: 0, width: 80, height: 50 },
   })
-  await d
-    .getByLabel(/处理并入库/)
-    .setInputFiles(
-      ["a", "b"].map((n) => ({
-        name: `${n}.png`,
-        mimeType: "image/png",
-        buffer,
-      })),
-    )
+  await d.getByLabel(/处理并入库/).setInputFiles(
+    ["a", "b"].map((n) => ({
+      name: `${n}.png`,
+      mimeType: "image/png",
+      buffer,
+    })),
+  )
   await d.getByText("加入图库").click()
   await expect(d.getByRole("img", { name: "主图预览" })).toBeVisible()
   await d.getByLabel("SKU 编码").fill(code)

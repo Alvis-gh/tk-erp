@@ -1,13 +1,14 @@
 import uuid
 from collections import Counter
 from datetime import date, datetime, time, timedelta, timezone
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import noload
+from sqlalchemy.orm import QueryableAttribute, noload
 from sqlmodel import Field, SQLModel, col, func, or_, select
+from sqlmodel.sql.expression import SelectOfScalar
 
 from app.api.deps import CurrentUser, SessionDep
 from app.models import (
@@ -185,7 +186,7 @@ def create_orders(
     return Message(message=f"已创建 {len(batch)} 笔订单")
 
 
-def scope(user: CurrentUser, shop_id: uuid.UUID | None):
+def scope(user: CurrentUser, shop_id: uuid.UUID | None) -> SelectOfScalar[Sale]:
     query = select(Sale).join(Shop, col(Shop.id) == col(Sale.shop_id))
     if not user.is_superuser:
         query = query.where(Shop.owner_id == user.id)
@@ -410,7 +411,9 @@ def report(
     currencies: dict[str, Totals] = {}
     statuses: Counter[str] = Counter()
     skus: Counter[str] = Counter()
-    for sale in session.exec(query.options(noload(Sale.events))).yield_per(250):
+    for sale in session.exec(
+        query.options(noload(cast(QueryableAttribute[list[SaleEvent]], Sale.events)))
+    ).yield_per(250):
         statuses[sale.status] += 1
         if sale.status == "pending":
             continue
@@ -429,6 +432,11 @@ def report(
             bucket.fees += sale.fee_cents
             bucket.shipping += sale.shipping_cents
             bucket.extra += sum(sale.expenses.values())
+            for key, value in sale.expenses.items():
+                bucket.breakdown[key] = bucket.breakdown.get(key, 0) + value
+            if row.profit_cny < 0:
+                bucket.losses += 1
+                bucket.loss_amount -= row.profit_cny
             if sale.payout is not None:
                 bucket.settled += 1
                 bucket.difference += sale.payout - row.expected_payout

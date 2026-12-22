@@ -31,6 +31,9 @@ export function ListingAssistant({
   const cache = useQueryClient()
   const [language, choose] = useState<Prompt["language"]>("英语")
   const [notes, write] = useState("")
+  const [versions, save] = useState<
+    { label: string; text: string; target: "name" | "description" }[]
+  >([])
   const [result, setResult] = useState("")
   const [field, setField] = useState<"name" | "description">("description")
   const status = useQuery({
@@ -48,7 +51,14 @@ export function ListingAssistant({
       (await StudioService.compose({ body })).data.message,
     onError: handleError.bind(toast.error),
     onSuccess: (text, body) => {
-      setField(body.mode === "生成标题" ? "name" : "description")
+      const target = body.mode.includes("标题") ? "name" : "description"
+      setField(target)
+      save((old) =>
+        [
+          { label: `${body.language} · ${body.mode}`, text, target } as const,
+          ...old,
+        ].slice(0, 6),
+      )
       setResult(text)
     },
   })
@@ -151,7 +161,15 @@ export function ListingAssistant({
               <option key={l}>{l}</option>
             ))}
           </select>
-          {(["生成标题", "生成描述", "翻译原文"] as const).map((mode) => (
+          {(
+            [
+              "生成标题",
+              "生成描述",
+              "翻译原文",
+              "提炼三条卖点",
+              "润色标题",
+            ] as const
+          ).map((mode) => (
             <Button
               key={mode}
               type="button"
@@ -170,6 +188,37 @@ export function ListingAssistant({
           ))}
         </div>
         {compose.isPending && <p>正在生成…</p>}
+        {!!versions.length && (
+          <details>
+            <summary>
+              对照最近 {versions.length} 版文案（关闭编辑器后清空）
+            </summary>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {versions.map((v, i) => (
+                <div
+                  className="border p-3 rounded-md"
+                  key={v.label + String(i)}
+                >
+                  <strong>{v.label}</strong>
+                  <p className="whitespace-pre-wrap break-all max-h-40 overflow-auto">
+                    {v.text}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setField(v.target)
+                      setResult(v.text)
+                    }}
+                  >
+                    载入审核
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
         {result && (
           <>
             <textarea

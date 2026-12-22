@@ -13,6 +13,13 @@ export const Route = createFileRoute("/_layout/reports")({
 const date = (back = 0) =>
   new Date(Date.now() + 28800000 - back * 86400000).toISOString().slice(0, 10)
 const dimensions = { by_day: "日期", by_shop: "店铺", by_currency: "原币种" }
+const expenses = {
+  creator: "达人佣金",
+  ads: "广告费",
+  packaging: "包装费",
+  inbound: "头程费",
+  other: "其他费用",
+}
 const values = (v: Totals) => [
   v.orders ?? 0,
   ...[
@@ -25,6 +32,9 @@ const values = (v: Totals) => [
     v.difference,
     v.profit,
   ].map((x) => amount(x ?? 0)),
+  v.losses ?? 0,
+  amount(v.loss_amount ?? 0),
+  ...Object.keys(expenses).map((k) => amount(v.breakdown?.[k] ?? 0)),
 ]
 const quote = (s: string) =>
   `"${/^\s*[=+@－＋＝＠-]|^[\t\r\n]/.test(s) ? "'" : ""}${s.replace(/"/g, '""')}"`
@@ -61,6 +71,9 @@ function Reports() {
     "附加费",
     "回款差额",
     "利润",
+    "亏损单数",
+    "亏损合计",
+    ...Object.values(expenses),
   ]
   const t = report?.totals
   function csv() {
@@ -140,6 +153,11 @@ function Reports() {
               </div>
             ))}
           </section>
+          <Performance
+            totals={t}
+            daily={report.by_day}
+            key={start + end + current?.id}
+          />
           <p className="text-muted-foreground">
             发货后计入收支，利润 = 销售额 − 退款 − 商品成本 − 平台费 − 运费 −
             附加费 + 回款差额。已核 {t.settled}{" "}
@@ -242,6 +260,121 @@ function Reports() {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+function Performance({
+  totals: t,
+  daily,
+}: {
+  totals: Totals
+  daily: Totals[]
+}) {
+  const metrics = { profit: "利润", sales: "销售额", refunds: "退款" }
+  const [metric, choose] = useState<keyof typeof metrics>("profit")
+  const [day, setDay] = useState("")
+  const focus = daily.find((x) => x.name === day) ?? daily[daily.length - 1]
+  const max = Math.max(1, ...daily.map((x) => Math.abs(x[metric] ?? 0)))
+  const revenue = (t.sales ?? 0) - (t.refunds ?? 0)
+  return (
+    <div className="grid lg:grid-cols-3 gap-4">
+      <section className="panel p-4 lg:col-span-2 min-w-0 space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-semibold">经营趋势</h2>
+          {Object.entries(metrics).map(([key, title]) => (
+            <Button
+              size="sm"
+              variant={key === metric ? "secondary" : "ghost"}
+              key={key}
+              onClick={() => choose(key as keyof typeof metrics)}
+            >
+              {title}走势
+            </Button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          净销售利润率{" "}
+          {revenue > 0
+            ? `${(((t.profit ?? 0) * 100) / revenue).toFixed(1)}%`
+            : "—"}{" "}
+          · 亏损 {t.losses ?? 0} 单，合计 ¥{amount(t.loss_amount ?? 0)}
+        </p>
+        {focus ? (
+          <>
+            <div className="overflow-x-auto">
+              <div
+                className="flex relative h-44 items-stretch gap-1 border-b min-w-full"
+                style={{ minWidth: daily.length * 12 }}
+              >
+                <div className="absolute top-1/2 w-full border-t pointer-events-none" />
+                {daily.map((d) => {
+                  const value = d[metric] ?? 0
+                  const label = `${d.name} ${metrics[metric]} ¥${amount(value)}`
+                  return (
+                    <button
+                      type="button"
+                      key={d.name}
+                      title={label}
+                      aria-label={label}
+                      className="flex-1 relative hover:bg-muted/50 focus-visible:ring-inset focus-visible:ring-2"
+                      onClick={() => setDay(d.name)}
+                      onFocus={() => setDay(d.name)}
+                      onMouseEnter={() => setDay(d.name)}
+                    >
+                      <span
+                        className={`absolute left-1/2 -translate-x-1/2 rounded-sm w-full max-w-9 ${value < 0 ? "bg-rose-500" : "bg-teal-600"} ${focus === d ? "" : "opacity-60"}`}
+                        style={{
+                          [value < 0 ? "top" : "bottom"]: "50%",
+                          height: `${(Math.abs(value) / max) * 47}%`,
+                          minHeight: 1,
+                        }}
+                      />
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              仅显示有发货收入或支出的下单日 · 选择柱形查看当天明细
+            </p>
+            <p className="tabular-nums">
+              {focus.name} · {focus.orders} 单 · 销售 ¥
+              {amount(focus.sales ?? 0)} · 退款 ¥{amount(focus.refunds ?? 0)} ·
+              利润 ¥{amount(focus.profit ?? 0)}
+            </p>
+          </>
+        ) : (
+          <p className="py-12 text-center text-muted-foreground">
+            暂无发货数据
+          </p>
+        )}
+      </section>
+      <section className="panel p-4 space-y-3">
+        <h2 className="font-semibold">附加费明细 · ¥{amount(t.extra ?? 0)}</h2>
+        {Object.entries(expenses).map(([key, title]) => {
+          const value = t.breakdown?.[key] ?? 0
+          return (
+            <div key={key}>
+              <div className="flex justify-between mb-1">
+                <span>{title}</span>
+                <span>¥{amount(value)}</span>
+              </div>
+              <div className="rounded bg-muted h-1.5">
+                <div
+                  className="bg-teal-600 rounded h-full"
+                  style={{
+                    width: `${(value * 100) / Math.max(1, t.extra ?? 0)}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )
+        })}
+        <p className="text-xs text-muted-foreground">
+          各项已包含在附加费中，不重复扣减。
+        </p>
+      </section>
     </div>
   )
 }

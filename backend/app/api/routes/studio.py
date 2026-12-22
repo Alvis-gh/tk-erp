@@ -267,7 +267,7 @@ class Prompt(SQLModel):
     language: Literal[
         "英语", "泰语", "越南语", "马来语", "印尼语", "菲律宾语", "简体中文"
     ]
-    mode: Literal["生成标题", "生成描述", "翻译原文"]
+    mode: Literal["生成标题", "生成描述", "翻译原文", "提炼三条卖点", "润色标题"]
     text: str = Field(min_length=1, max_length=4000)
 
 

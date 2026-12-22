@@ -71,6 +71,14 @@ export type AiStatus = {
  */
 export type BatchSpecs = {
     /**
+     * Brand
+     */
+    brand?: string;
+    /**
+     * Tags
+     */
+    tags?: string;
+    /**
      * Ids
      */
     ids: Array<string>;
@@ -173,7 +181,7 @@ export type Dispatch = {
     /**
      * Items
      */
-    items: Array<Shipment>;
+    items: Array<app__api__routes__orders__Shipment>;
 };
 
 /**
@@ -554,7 +562,19 @@ export type LabCommand = {
     /**
      * Action
      */
-    action: 'sync' | 'reset' | 'generate' | 'pay' | 'map' | 'restock' | 'ship' | 'deliver' | 'cancel' | 'refund' | 'return' | 'approve' | 'reject' | 'send_back' | 'receive';
+    action: 'multi' | 'split' | 'merge' | 'batch' | 'sync' | 'reset' | 'generate' | 'pay' | 'map' | 'restock' | 'ship' | 'deliver' | 'cancel' | 'refund' | 'return' | 'approve' | 'reject' | 'send_back' | 'receive';
+    /**
+     * Packages
+     */
+    packages?: Array<app__order_lab__Shipment>;
+    /**
+     * Merge With
+     */
+    merge_with?: string;
+    /**
+     * Units
+     */
+    units?: number | null;
     /**
      * Revision
      */
@@ -607,6 +627,26 @@ export type LabOrder = {
      * Package Id
      */
     package_id: string;
+    /**
+     * Buyer
+     */
+    buyer?: string;
+    /**
+     * Pending
+     */
+    pending?: number;
+    /**
+     * Pending Amount
+     */
+    pending_amount?: string;
+    /**
+     * Refunded Units
+     */
+    refunded_units?: number;
+    /**
+     * Returned Units
+     */
+    returned_units?: number;
     /**
      * State
      */
@@ -690,6 +730,10 @@ export type LabState = {
      * Revision
      */
     revision?: string | null;
+    /**
+     * Multi
+     */
+    multi?: boolean;
     /**
      * Generated
      */
@@ -1189,7 +1233,7 @@ export type Prompt = {
     /**
      * Mode
      */
-    mode: '生成标题' | '生成描述' | '翻译原文';
+    mode: '生成标题' | '生成描述' | '翻译原文' | '提炼三条卖点' | '润色标题';
     /**
      * Text
      */
@@ -1644,24 +1688,6 @@ export type SalesReport = {
 };
 
 /**
- * Shipment
- */
-export type Shipment = {
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Carrier
-     */
-    carrier: string;
-    /**
-     * Tracking
-     */
-    tracking: string;
-};
-
-/**
  * ShopCreate
  */
 export type ShopCreate = {
@@ -2092,6 +2118,20 @@ export type Token = {
  */
 export type Totals = {
     /**
+     * Breakdown
+     */
+    breakdown?: {
+        [key: string]: number;
+    };
+    /**
+     * Losses
+     */
+    losses?: number;
+    /**
+     * Loss Amount
+     */
+    loss_amount?: number;
+    /**
      * Extra
      */
     extra?: number;
@@ -2439,6 +2479,38 @@ export type WarehouseInput = {
      * Name
      */
     name: string;
+};
+
+/**
+ * Shipment
+ */
+export type app__api__routes__orders__Shipment = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Carrier
+     */
+    carrier: string;
+    /**
+     * Tracking
+     */
+    tracking: string;
+};
+
+/**
+ * Shipment
+ */
+export type app__order_lab__Shipment = {
+    /**
+     * Package Id
+     */
+    package_id: string;
+    /**
+     * Tracking
+     */
+    tracking: string;
 };
 
 export type loginLoginAccessTokenData = {

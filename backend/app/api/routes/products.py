@@ -309,6 +309,8 @@ def checked_draft(
 
 
 class BatchSpecs(SQLModel):
+    brand: str = Field(default="", max_length=80)
+    tags: str = Field(default="", max_length=240)
     ids: list[uuid.UUID] = Field(min_length=1, max_length=20)
     cost_cents: int | None = Field(default=None, ge=0, le=999999999)
     weight_g: int | None = Field(default=None, ge=0, le=10000000)
@@ -318,10 +320,24 @@ class BatchSpecs(SQLModel):
 def batch_specs(
     session: SessionDep, current_user: CurrentUser, body: BatchSpecs
 ) -> Message:
-    if body.cost_cents is None and body.weight_g is None:
+    if (
+        body.cost_cents is None
+        and body.weight_g is None
+        and not (body.brand.strip() or body.tags.strip())
+    ):
         raise HTTPException(422, "至少填写一项")
-    for pid in sorted(set(body.ids)):
-        product = owned(session, current_user, pid)
+    ids = set(body.ids)
+    stmt = select(Product).where(col(Product.id).in_(ids))
+    if not current_user.is_superuser:
+        stmt = stmt.where(Product.owner_id == current_user.id)
+    products = session.exec(stmt.order_by(col(Product.id)).with_for_update()).all()
+    if len(products) != len(ids):
+        raise HTTPException(404, "商品不存在")
+    for product in products:
+        if body.brand.strip():
+            product.brand = body.brand.strip()
+        if body.tags.strip():
+            product.tags = body.tags.strip()
         for v in product.variants:
             if body.cost_cents is not None:
                 v.cost_cents = body.cost_cents

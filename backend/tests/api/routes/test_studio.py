@@ -1,6 +1,8 @@
+from typing import Any
 from uuid import uuid4
 
 import httpx
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
@@ -18,7 +20,7 @@ def test_workspace(
     a = superuser_token_headers
     b = normal_user_token_headers
     url = base + "/entries"
-    entry = {
+    entry: dict[str, Any] = {
         "kind": "source",
         "title": uuid4().hex,
         "details": {"url": "https://example.org/item"},
@@ -65,7 +67,7 @@ def test_product_batch(
         "variants": [{"code": code, "spec": "蓝", "cost_cents": 500, "weight_g": 30}],
     }
 
-    def add(items: list[dict]):
+    def add(items: list[dict[str, Any]]) -> httpx2.Response:
         return client.post(base + "/import", headers=a, json={"products": items})
 
     assert add([item, item]).status_code == 409
@@ -106,6 +108,8 @@ def test_module_restriction(
         "/studio/category",
         "/studio/gallery/" + str(uuid4()),
         "/orders/dispatch",
+        "/orders/lab/MY",
+        "/products/batch-specs",
     ):
         assert client.post(root + path, headers=h, json={}).status_code == 403
     assert client.post(
@@ -128,7 +132,7 @@ def test_composer(
 ) -> None:
     body = {"mode": "翻译原文", "text": "茶杯", "language": "英语"}
 
-    def send():
+    def send() -> httpx2.Response:
         return client.post(
             base + "/compose", headers=superuser_token_headers, json=body
         )
@@ -139,7 +143,7 @@ def test_composer(
     monkeypatch.setenv("TK_AI_ENDPOINT", "https://example.org/compose")
     monkeypatch.setenv("TK_AI_MODEL", "unit-test")
 
-    def respond(url: str, **kwargs):
+    def respond(url: str, **kwargs: Any) -> httpx.Response:
         assert kwargs["json"]["messages"][1]["content"] == "茶杯"
         return httpx.Response(
             200,
@@ -148,7 +152,9 @@ def test_composer(
         )
 
     monkeypatch.setattr(httpx, "post", respond)
-    assert send().json() == {"message": "Tea cup"}
+    for mode in ("翻译原文", "提炼三条卖点", "润色标题"):
+        body["mode"] = mode
+        assert send().json() == {"message": "Tea cup"}
 
     path = base + "/ai-settings"
     assert (
@@ -210,7 +216,11 @@ def test_batch_rollback(
 ) -> None:
     url = base + "/entries"
     a = normal_user_token_headers
-    row = {"title": uuid4().hex, "kind": "market_draft", "details": {"market": "THB"}}
+    row: dict[str, Any] = {
+        "title": uuid4().hex,
+        "kind": "market_draft",
+        "details": {"market": "THB"},
+    }
     assert (
         client.post(
             url + "/batch", headers=a, json=[row, {**row, "title": " "}]

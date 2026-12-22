@@ -3,7 +3,6 @@ from uuid import uuid4
 import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
-from sqlmodel import select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.models import OrderLab, User
@@ -36,9 +35,19 @@ def run_lab(
     session: SessionDep, current_user: CurrentUser, market: Market, body: LabCommand
 ) -> LabResult:
     # Serialize the first snapshot insert as well as subsequent mutations per account.
-    session.exec(
-        select(User.id).where(User.id == current_user.id).with_for_update()
-    ).one()
+    account = session.get(
+        User, current_user.id, with_for_update=True, populate_existing=True
+    )
+    # The account may have been disabled or made read-only while waiting.
+    if (
+        not account
+        or not account.is_active
+        or (
+            not account.is_superuser
+            and (account.read_only or "orders" in account.locked_modules)
+        )
+    ):
+        raise HTTPException(403, "当前账号无订单操作权限")
     record = session.get(OrderLab, (current_user.id, market), with_for_update=True)
     state = LabState.model_validate(record.snapshot) if record else LabState()
     if body.revision != state.revision:

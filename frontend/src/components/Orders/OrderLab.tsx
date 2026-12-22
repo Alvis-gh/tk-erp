@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useLocked } from "@/hooks/useLocked"
 import { extractErrorMessage } from "@/utils"
+import { LabPacking } from "./LabPacking"
 
 type Market = ordersReadLabData["path"]["market"]
 const markets: Record<Market, string> = {
@@ -142,7 +143,10 @@ function Workspace({ market, userId }: { market: Market; userId: string }) {
         x?.toLowerCase().includes(term.trim().toLowerCase()),
       ),
   )
-  const waiting = 5 + (state.generated ?? 0) - orders.length
+  const waiting =
+    5 +
+    (state.generated ?? 0) -
+    orders.filter((o) => !o.id.includes("-") && o.id !== "91001").length
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -156,6 +160,15 @@ function Workspace({ market, userId }: { market: Market; userId: string }) {
         >
           模拟买家下单
         </Button>
+        {!state.multi && (
+          <Button
+            variant="outline"
+            disabled={disabled}
+            onClick={() => mutate({ action: "multi" })}
+          >
+            导入多 SKU 样例
+          </Button>
+        )}
         <label className="flex gap-2 items-center">
           <input
             type="checkbox"
@@ -211,6 +224,12 @@ function Workspace({ market, userId }: { market: Market; userId: string }) {
           </div>
         ))}
       </div>
+      <LabPacking
+        key={orders.map((o) => o.id + o.state + o.package_id).join(",")}
+        orders={orders}
+        send={mutate}
+        disabled={disabled}
+      />
       <div className="flex gap-2 items-center flex-wrap">
         {(Object.keys(groups) as (keyof typeof groups)[]).map((k) => (
           <Button
@@ -233,7 +252,8 @@ function Workspace({ market, userId }: { market: Market; userId: string }) {
       <div className="max-h-[65vh] overflow-auto divide-y">
         {visible.map((row) => (
           <OrderRow
-            key={row.id + row.state}
+            key={row.id + row.state + row.package_id + row.quantity}
+            orders={orders}
             order={row}
             disabled={disabled}
             send={mutate}
@@ -253,13 +273,33 @@ function Workspace({ market, userId }: { market: Market; userId: string }) {
 
 function OrderRow({
   order: o,
+  orders,
   disabled,
   send,
 }: {
+  orders: LabOrder[]
   order: LabOrder
   disabled: boolean
   send: (body: LabCommand) => void
 }) {
+  const remaining = o.quantity - (o.refunded_units ?? 0)
+  const [units, setUnits] = useState(remaining)
+  const [target, setTarget] = useState("")
+  const members = orders.filter(
+    (x) => x.package_id === o.package_id && x.state !== "cancelled",
+  )
+  const ready = members.every((x) => x.state === "ready")
+  const options = orders.filter(
+    (x) =>
+      x.buyer === o.buyer &&
+      x.state === "ready" &&
+      x.package_id !== o.package_id &&
+      !orders.some(
+        (y) =>
+          y.package_id === x.package_id &&
+          !["ready", "cancelled"].includes(y.state),
+      ),
+  )
   const [tracking, track] = useState("")
   const [reason, note] = useState("")
   const [sku, map] = useState("DEMO-CUP-BLUE")
@@ -281,6 +321,9 @@ function OrderRow({
           send({
             action,
             order_id: o.id,
+            units:
+              action === "return" || action === "refund" ? units : undefined,
+            merge_with: target,
             provider,
             tracking: tracking.trim(),
             reason: reason.trim(),
@@ -306,7 +349,11 @@ function OrderRow({
         </strong>
       </div>
       <p className="text-xs text-muted-foreground">
-        包裹 {o.package_id}
+        包裹 {o.package_id} · 模拟收件人 {o.buyer} · {members.length} 行
+        {!!o.pending &&
+          ` · 本次申请 ${o.pending} 件 · ${o.currency} ${o.pending_amount}`}
+        {!!o.refunded_units &&
+          ` · 累计已退 ${o.refunded_units} 件，入库 ${o.returned_units} 件`}
         {o.return_tracking && ` · 退货运单 ${o.return_tracking}`}
         {o.tracking && ` · ${providers[o.provider ?? ""]} · ${o.tracking}`}
         {o.request &&
@@ -357,7 +404,39 @@ function OrderRow({
             onChange={(e) => track(e.target.value)}
           />
         )}
-        {o.state === "ready" && button("ship", "模拟发货", !tracking.trim())}
+        {o.state === "ready" && (
+          <>
+            {ready ? (
+              button(
+                "ship",
+                members.length > 1 ? "整包模拟发货" : "模拟发货",
+                !tracking.trim(),
+              )
+            ) : (
+              <span>同包有未就绪商品，请拆包或先处理异常</span>
+            )}
+            {(members.length > 1 || o.quantity > 1) &&
+              button("split", members.length > 1 ? "拆出本行" : "拆出一件")}
+            {ready && options.length > 0 && (
+              <>
+                <select
+                  aria-label="合包目标"
+                  className={lineStyle}
+                  value={target}
+                  onChange={(e) => setTarget(e.target.value)}
+                >
+                  <option value="">同收件人订单</option>
+                  {options.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      #{x.id}
+                    </option>
+                  ))}
+                </select>
+                {button("merge", "合包", !options.some((x) => x.id === target))}
+              </>
+            )}
+          </>
+        )}
         {["unpaid", "ready", "short", "unmatched"].includes(o.state) &&
           button("cancel", "取消模拟单")}
         {o.state === "shipped" && button("deliver", "模拟签收")}
@@ -366,7 +445,7 @@ function OrderRow({
             className="sm:w-60"
             aria-label="模拟售后原因"
             placeholder={
-              o.state === "review" ? "拒绝时填写原因" : "申请原因（整单全额）"
+              o.state === "review" ? "拒绝时填写原因" : "申请原因（按件退款）"
             }
             value={reason}
             onChange={(e) => note(e.target.value)}
@@ -375,6 +454,18 @@ function OrderRow({
         )}
         {o.state === "delivered" && (
           <>
+            <label>
+              本次退款件数{" "}
+              <select
+                className={lineStyle}
+                value={units}
+                onChange={(e) => setUnits(Number(e.target.value))}
+              >
+                {Array.from({ length: remaining }, (_, i) => (
+                  <option key={i + 1}>{i + 1}</option>
+                ))}
+              </select>
+            </label>
             {button("refund", "申请仅退款", !reason.trim())}
             {button("return", "申请退货退款", !reason.trim())}
           </>
@@ -383,7 +474,11 @@ function OrderRow({
           <>
             {button(
               "approve",
-              o.request === "return" ? "同意退货" : "同意全额退款",
+              o.request === "return"
+                ? "同意退货"
+                : (o.pending || o.quantity) < o.quantity
+                  ? "同意部分退款"
+                  : "同意全额退款",
             )}
             {button("reject", "拒绝申请", !reason.trim())}
           </>

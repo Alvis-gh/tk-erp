@@ -3,6 +3,7 @@ import { useState } from "react"
 import { createPortal } from "react-dom"
 import { toast } from "sonner"
 import { InventoryService, type StockRow } from "@/client"
+import { amount, download } from "@/components/Orders/Editor"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { handleError } from "@/utils"
@@ -138,7 +139,19 @@ export function WarehouseTools({
   const [text, write] = useState("")
   const [open, toggle] = useState(false)
   const [print, prepare] = useState(false)
-  const valid = Number.isInteger(+days) && +days > 0 && +days <= 365
+  const [lead, setLead] = useState("0"),
+    [pack, setPack] = useState("1")
+  const valid =
+    lead !== "" &&
+    Number.isInteger(+lead) &&
+    +lead >= 0 &&
+    +lead <= 180 &&
+    Number.isInteger(+pack) &&
+    +pack >= 1 &&
+    +pack <= 10000 &&
+    Number.isInteger(+days) &&
+    +days > 0 &&
+    +days <= 365
   const demand =
     open && valid
       ? filtered
@@ -147,15 +160,46 @@ export function WarehouseTools({
             const sold = r.sold_30d ?? 0
             const qty = Math.max(
               0,
-              Math.ceil((sold * +days) / 30) +
+              Math.ceil((sold * (+days + +lead)) / 30) +
                 r.minimum -
                 r.available -
                 (r.incoming ?? 0),
             )
-            return { r, qty, sold, coverage: (30 * r.available) / sold }
+            const rounded = Math.ceil(qty / +pack) * +pack
+            return {
+              r,
+              qty: rounded,
+              cost: rounded * r.cost_cents,
+              sold,
+              coverage: (30 * r.available) / sold,
+            }
           })
           .sort((a, b) => a.coverage - b.coverage)
       : []
+  const planned = demand.filter((x) => x.qty > 0)
+  function exportPlan() {
+    const lines = [
+      "SKU,可用,本仓在途,交期天数,覆盖天数,箱规,采购件数,预算元",
+      ...planned.map(({ r, qty, cost }) =>
+        [
+          `"'${r.code.replace(/"/g, '""')}"`,
+          r.available,
+          r.incoming ?? 0,
+          +lead,
+          +days,
+          +pack,
+          qty,
+          amount(cost),
+        ].join(","),
+      ),
+    ]
+    download(
+      new Blob([`\uFEFF${lines.join("\r\n")}`], {
+        type: "text/csv;charset=utf-8",
+      }),
+      "采购建议.csv",
+    )
+  }
   const labels = filtered.slice(0, 30)
   const cards = print
     ? labels.map((row) => (
@@ -259,9 +303,45 @@ export function WarehouseTools({
               onChange={(e) => set(e.target.value)}
             />
           </div>
+          <div className="flex flex-wrap gap-3 items-end">
+            <label htmlFor="WarehouseTools0">
+              采购交期（天）
+              <Input
+                id="WarehouseTools0"
+                type="number"
+                min="0"
+                max="180"
+                value={lead}
+                onChange={(e) => setLead(e.target.value)}
+              />
+            </label>
+            <label htmlFor="WarehouseTools1">
+              每箱件数
+              <Input
+                id="WarehouseTools1"
+                type="number"
+                min="1"
+                max="10000"
+                value={pack}
+                onChange={(e) => setPack(e.target.value)}
+              />
+            </label>
+            <Button
+              variant="outline"
+              disabled={!planned.length}
+              onClick={exportPlan}
+            >
+              导出采购建议
+            </Button>
+          </div>
+          <p>
+            建议采购 {planned.length} 个 SKU ·{" "}
+            {planned.reduce((n, x) => n + x.qty, 0)} 件 · 预计 ¥
+            {amount(planned.reduce((n, x) => n + x.cost, 0))}
+          </p>
           <p className="text-xs text-muted-foreground">
             近 30
-            天本仓发货件数排除模拟和已退货订单。按日均销量估算可售天数。建议采购量为计划销量向上取整加安全库存，减可用量及本仓在途。仅供参考。
+            天本仓发货件数排除模拟和已退货订单。按日均销量估算可售天数。建议采购量为覆盖期与交期销量向上取整加安全库存，减可用量及本仓在途，再向上取整到整箱。风险提示仅比较可用库存和交期。仅供参考。
           </p>
           <div className="max-h-64 overflow-auto">
             {demand.map(({ r, qty, sold, coverage }) => (
@@ -271,15 +351,22 @@ export function WarehouseTools({
               >
                 <strong>{r.code}</strong>
                 <span>日均 {(sold / 30).toFixed(2)} 件</span>
-                <span>可售 {coverage.toFixed(1)} 天</span>
-                <span>建议采购 {qty} 件</span>
+                <span>
+                  可售 {coverage.toFixed(1)} 天{" "}
+                  {coverage < +lead && (
+                    <strong className="text-amber-700">交期内可能断货</strong>
+                  )}
+                </span>
+                <span>
+                  建议采购 {qty} 件 · ¥{amount(qty * r.cost_cents)}
+                </span>
               </div>
             ))}
             {!demand.length && (
               <p>
                 {valid
                   ? "筛选结果中暂无近 30 天发货记录"
-                  : "请输入 1 至 365 的整数"}
+                  : "覆盖 1–365 天、交期 0–180 天、每箱 1–10000 件，请填写整数"}
               </p>
             )}
           </div>

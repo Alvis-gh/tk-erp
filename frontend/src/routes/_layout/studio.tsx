@@ -176,6 +176,8 @@ function Studio() {
       patch(
         {
           生成标题: "headline",
+          润色标题: "headline",
+          提炼三条卖点: "description",
           生成描述: "description",
           翻译原文: "translation",
         }[body.mode],
@@ -412,27 +414,33 @@ function Studio() {
                   服务，并替换对应结果。请勿填写隐私信息。
                 </p>
                 <div className="flex gap-2 flex-wrap">
-                  {(["生成标题", "生成描述", "翻译原文"] as const).map(
-                    (mode) => (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={!data.notes?.trim()}
-                        key={mode}
-                        onClick={() =>
-                          ai.mutate({
-                            mode,
-                            text: data.notes,
-                            language: data.language as Prompt["language"],
-                          })
-                        }
-                      >
-                        {ai.isPending && ai.variables.mode === mode
-                          ? "处理中…"
-                          : mode}
-                      </Button>
-                    ),
-                  )}
+                  {(
+                    [
+                      "生成标题",
+                      "生成描述",
+                      "翻译原文",
+                      "润色标题",
+                      "提炼三条卖点",
+                    ] as const
+                  ).map((mode) => (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={ai.isPending || !data.notes?.trim()}
+                      key={mode}
+                      onClick={() =>
+                        ai.mutate({
+                          mode,
+                          text: data.notes,
+                          language: data.language as Prompt["language"],
+                        })
+                      }
+                    >
+                      {ai.isPending && ai.variables.mode === mode
+                        ? "处理中…"
+                        : mode}
+                    </Button>
+                  ))}
                 </div>
               </div>
             )}

@@ -598,6 +598,9 @@ class SalesPage(SQLModel):
 
 
 class Totals(SQLModel):
+    breakdown: dict[str, int] = Field(default_factory=dict)
+    losses: int = 0
+    loss_amount: int = 0
     extra: int = 0
     difference: int = 0
     settled: int = 0

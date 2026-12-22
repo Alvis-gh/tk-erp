@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+import httpx2
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
@@ -147,14 +148,11 @@ def test_private_drafts_and_gallery(
     assert client.post(
         root + "batch-specs",
         headers=member,
-        json={"ids": [product["id"]], "weight_g": 200},
+        json={"ids": [product["id"]], "weight_g": 200, "brand": "Test", "tags": "Demo"},
     ).is_success
-    assert (
-        client.get(root, headers=member, params={"q": code}).json()["data"][0][
-            "variants"
-        ][0]["weight_g"]
-        == 200
-    )
+    updated = client.get(root, headers=member, params={"q": code}).json()["data"][0]
+    assert updated["brand"] == "Test" and updated["tags"] == "Demo"
+    assert updated["variants"][0]["weight_g"] == 200
     assert (
         client.put(path + "/gallery", headers=member, json=ids[:1]).status_code == 409
     )
@@ -184,7 +182,7 @@ def test_catalog_workbook(
     )
     book.active.append(["旅行杯", None, "0008", "白色", 12.5, 100])
 
-    def upload():
+    def upload() -> httpx2.Response:
         out = BytesIO()
         book.save(out)
         return client.post(

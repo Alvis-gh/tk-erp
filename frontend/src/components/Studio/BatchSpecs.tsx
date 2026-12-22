@@ -39,7 +39,7 @@ export function BatchEdit({
         className="text-teal-700 dark:text-teal-300 hover:underline"
         onClick={() => setOpen(true)}
       >
-        批量改成本和重量
+        批量改成本和重量、品牌、标签
       </button>
       <DialogContent>
         <DialogTitle>批量修改 {ids.length} 款商品</DialogTitle>
@@ -53,15 +53,28 @@ export function BatchEdit({
             const fd = new FormData(e.currentTarget)
             const cost = fd.get("cost"),
               weight = fd.get("weight")
-            if (!cost && !weight) return toast.error("请至少填写一项")
+            const brand = String(fd.get("brand") ?? "").trim(),
+              tags = String(fd.get("tags") ?? "").trim()
+            if (!cost && !weight && !brand && !tags)
+              return toast.error("请至少填写一项")
             if (confirm(`确认修改这 ${ids.length} 款商品的全部规格？`))
               task.mutate({
                 ids,
+                brand,
+                tags,
                 cost_cents: cost ? Math.round(Number(cost) * 100) : null,
                 weight_g: weight ? Number(weight) : null,
               })
           }}
         >
+          <label htmlFor="BatchSpecs0">
+            统一品牌
+            <Input id="BatchSpecs0" name="brand" maxLength={80} />
+          </label>
+          <label htmlFor="BatchSpecs1">
+            替换全部标签
+            <Input id="BatchSpecs1" name="tags" maxLength={240} />
+          </label>
           <label htmlFor="batch-cost">
             成本（元）
             <Input

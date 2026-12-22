@@ -224,6 +224,8 @@ async function processFiles(
   mark: string,
   collage: boolean,
   quality: number,
+  anchor: string,
+  opacity: number,
 ) {
   const images: ImageBitmap[] = []
   try {
@@ -266,10 +268,18 @@ async function processFiles(
       })
       if (mark.trim()) {
         ctx.font = `bold ${Math.max(10, Math.round(c.width / 22))}px sans-serif`
-        ctx.textAlign = "right"
+        ctx.textAlign =
+          anchor === "居中" ? "center" : anchor === "左上" ? "left" : "right"
+        ctx.globalAlpha = opacity
+        ctx.textBaseline = "middle"
         ctx.shadowColor = "black"
         ctx.shadowBlur = 4
-        ctx.fillText(mark, c.width * 0.96, c.height * 0.94, c.width * 0.9)
+        ctx.fillText(
+          mark,
+          c.width * (anchor === "居中" ? 0.5 : anchor === "左上" ? 0.04 : 0.96),
+          c.height * (anchor === "居中" ? 0.5 : anchor === "左上" ? 0.1 : 0.9),
+          c.width * 0.9,
+        )
       }
       for (const q of [quality, 0.45, 0.3]) {
         const image = c.toDataURL("image/jpeg", q).split(",")[1]
@@ -312,6 +322,8 @@ function Library({
   const uid = useId()
   const [folder, setFolder] = useState("默认")
   const [filter, setFilter] = useState("")
+  const [anchor, position] = useState("右下"),
+    [opacity, fade] = useState(1)
   const [square, crop] = useState(false),
     [collage, combine] = useState(false),
     [mark, watermark] = useState(""),
@@ -323,7 +335,15 @@ function Library({
       return toast.error("一次选择 1 至 8 张图片")
     setBusy(true)
     try {
-      const data = await processFiles(files, square, mark, collage, quality)
+      const data = await processFiles(
+        files,
+        square,
+        mark,
+        collage,
+        quality,
+        anchor,
+        opacity,
+      )
       const path = folder.trim()
       lib.batch(
         data.map((image, i) => ({
@@ -363,6 +383,29 @@ function Library({
             onChange={(e) => watermark(e.target.value)}
           />
         </label>
+        {mark.trim() && (
+          <>
+            <label>
+              水印位置{" "}
+              <select value={anchor} onChange={(e) => position(e.target.value)}>
+                <option>右下</option>
+                <option>居中</option>
+                <option>左上</option>
+              </select>
+            </label>
+            <label>
+              水印不透明度 {Math.round(opacity * 100)}%{" "}
+              <input
+                type="range"
+                min=".1"
+                max="1"
+                step=".05"
+                value={opacity}
+                onChange={(e) => fade(Number(e.target.value))}
+              />
+            </label>
+          </>
+        )}
         <label>
           <input
             type="checkbox"
