@@ -1,16 +1,20 @@
 import { Bold, Heading2, ImagePlus, List } from "lucide-react"
-import { useRef } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { jpeg, move } from "./photos"
+import { jpeg, move, type Photo } from "./photos"
+import { imageLine, VisualCopy } from "./VisualCopy"
 
 export function Details({
   value,
+  photos,
   write,
 }: {
+  photos: Photo[]
   value: string
   write: (s: string) => void
 }) {
+  const [source, setSource] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
   function mark(prefix: string, suffix = "", fallback = "文字") {
     const el = area.current
@@ -29,55 +33,87 @@ export function Details({
   }
   return (
     <div className="rounded-lg border overflow-hidden">
-      <div className="flex items-center gap-1 bg-muted/50 px-2 py-1">
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => mark("## ", "", "小标题")}
-        >
-          <Heading2 />
-          标题
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => mark("**", "**")}
-        >
-          <Bold />
-          加粗
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => mark("- ", "", "卖点")}
-        >
-          <List />
-          列表
-        </Button>
+      <div className="flex gap-2 p-2 border-b items-center">
+        {["可视化", "Markdown"].map((t, i) => (
+          <Button
+            key={t}
+            size="sm"
+            type="button"
+            variant={source === !!i ? "secondary" : "ghost"}
+            aria-pressed={source === !!i}
+            onClick={() => setSource(!!i)}
+          >
+            {t}
+          </Button>
+        ))}
         <span className="ml-auto text-xs text-muted-foreground">
           {value.length}/12000
         </span>
       </div>
-      <textarea
-        ref={area}
-        className="w-full p-3 text-sm min-h-28"
-        aria-label="商品详情"
-        placeholder="填写材质、尺寸、使用说明和包装清单"
-        value={value}
-        maxLength={12000}
-        onChange={(e) => write(e.target.value)}
-      />
+      {!source ? (
+        <VisualCopy value={value} photos={photos} write={write} />
+      ) : (
+        <>
+          <div className="flex items-center gap-1 bg-muted/50 px-2 py-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => mark("## ", "", "小标题")}
+            >
+              <Heading2 />
+              标题
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => mark("**", "**")}
+            >
+              <Bold />
+              加粗
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => mark("- ", "", "卖点")}
+            >
+              <List />
+              列表
+            </Button>
+          </div>
+          <textarea
+            ref={area}
+            className="w-full p-3 text-sm min-h-28"
+            aria-label="商品详情"
+            placeholder="填写材质、尺寸、使用说明和包装清单"
+            value={value}
+            maxLength={12000}
+            onChange={(e) => write(e.target.value)}
+          />
+        </>
+      )}
     </div>
   )
 }
 
-export function Preview({ text }: { text: string }) {
+export function Preview({ text, photos }: { text: string; photos: Photo[] }) {
   return (
     <div className="space-y-1 text-sm break-all whitespace-pre-wrap">
       {text.split("\n").map((line, i) => {
+        const ref = imageLine.exec(line)?.[1]
+        if (ref) {
+          const photo = photos.find((img) => img.ref === ref)
+          return photo ? (
+            <img
+              key={`${i}-${ref}`}
+              alt="详情配图预览"
+              src={`data:image/jpeg;base64,${photo.data}`}
+              className="rounded w-full"
+            />
+          ) : null
+        }
         const heading = line.startsWith("## ")
         const bullet = line.startsWith("- ")
         const body = heading
@@ -109,10 +145,11 @@ export function Pictures({
   setBusy,
 }: {
   images: string[]
-  write: (items: string[]) => void
+  write: (items: string[], indices?: number[]) => void
   busy: boolean
   setBusy: (v: boolean) => void
 }) {
+  const indices = images.map((_, i) => i)
   const input = useRef<HTMLInputElement>(null)
   const drag = useRef<number | null>(null)
   async function add(files: File[]) {
@@ -146,7 +183,10 @@ export function Pictures({
           onDrop={(e) => {
             e.preventDefault()
             if (drag.current !== null && !busy)
-              write(move(images, drag.current, i))
+              write(
+                move(images, drag.current, i),
+                move(indices, drag.current, i),
+              )
           }}
           className="w-24"
         >
@@ -161,13 +201,18 @@ export function Pictures({
               className="text-teal-600"
               type="button"
               disabled={!i}
-              onClick={() => write(move(images, i, 0))}
+              onClick={() => write(move(images, i, 0), move(indices, i, 0))}
             >
               {i ? "设为主图" : "主图"}
             </button>
             <button
               type="button"
-              onClick={() => write(images.filter((_, j) => j !== i))}
+              onClick={() =>
+                write(
+                  images.filter((_, j) => j !== i),
+                  indices.filter((j) => j !== i),
+                )
+              }
             >
               移除
             </button>

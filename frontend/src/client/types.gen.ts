@@ -31,6 +31,60 @@ export type Activity = {
 };
 
 /**
+ * AiSettings
+ */
+export type AiSettings = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Model
+     */
+    model: string;
+};
+
+/**
+ * AiStatus
+ */
+export type AiStatus = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Configured
+     */
+    configured: boolean;
+    /**
+     * Models
+     */
+    models: Array<string>;
+};
+
+/**
+ * BatchSpecs
+ */
+export type BatchSpecs = {
+    /**
+     * Ids
+     */
+    ids: Array<string>;
+    /**
+     * Cost Cents
+     */
+    cost_cents?: number | null;
+    /**
+     * Weight G
+     */
+    weight_g?: number | null;
+};
+
+/**
  * Body_login-login_access_token
  */
 export type Body_login_login_access_token = {
@@ -188,6 +242,10 @@ export type DraftSummary = {
  * DraftVariant
  */
 export type DraftVariant = {
+    /**
+     * Image Ref
+     */
+    image_ref?: string;
     /**
      * Code
      */
@@ -682,6 +740,10 @@ export type Prompt = {
  */
 export type PurchaseInput = {
     /**
+     * Warehouse Id
+     */
+    warehouse_id?: string | null;
+    /**
      * Supplier Id
      */
     supplier_id: string;
@@ -717,6 +779,10 @@ export type PurchaseItem = {
  * PurchaseLine
  */
 export type PurchaseLine = {
+    /**
+     * Received
+     */
+    received?: number;
     /**
      * Purchase Id
      */
@@ -828,6 +894,24 @@ export type Rates = {
      * Stale
      */
     stale: boolean;
+};
+
+/**
+ * Receipt
+ */
+export type Receipt = {
+    /**
+     * Quantities
+     */
+    quantities: {
+        [key: string]: number;
+    };
+    /**
+     * Expected
+     */
+    expected: {
+        [key: string]: number;
+    };
 };
 
 /**
@@ -1327,6 +1411,14 @@ export type StockHistoryPage = {
  */
 export type StockRow = {
     /**
+     * Incoming
+     */
+    incoming?: number;
+    /**
+     * Unassigned
+     */
+    unassigned?: number;
+    /**
      * Reserved
      */
     reserved: number;
@@ -1717,6 +1809,10 @@ export type ValidationError = {
  */
 export type VariantBase = {
     /**
+     * Image Ref
+     */
+    image_ref?: string;
+    /**
      * Code
      */
     code: string;
@@ -1738,6 +1834,10 @@ export type VariantBase = {
  * VariantPublic
  */
 export type VariantPublic = {
+    /**
+     * Image Ref
+     */
+    image_ref?: string;
     /**
      * Code
      */
@@ -2702,6 +2802,47 @@ export type studioAddImageResponses = {
 
 export type studioAddImageResponse = studioAddImageResponses[keyof studioAddImageResponses];
 
+export type studioAiSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/studio/ai-settings';
+};
+
+export type studioAiSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AiStatus;
+};
+
+export type studioAiSettingsResponse = studioAiSettingsResponses[keyof studioAiSettingsResponses];
+
+export type studioSetAiData = {
+    body: AiSettings;
+    path?: never;
+    query?: never;
+    url: '/api/v1/studio/ai-settings';
+};
+
+export type studioSetAiErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type studioSetAiError = studioSetAiErrors[keyof studioSetAiErrors];
+
+export type studioSetAiResponses = {
+    /**
+     * Successful Response
+     */
+    200: AiStatus;
+};
+
+export type studioSetAiResponse = studioSetAiResponses[keyof studioSetAiResponses];
+
 export type studioComposeData = {
     body: Prompt;
     path?: never;
@@ -3014,6 +3155,31 @@ export type productsCoverResponses = {
 };
 
 export type productsCoverResponse = productsCoverResponses[keyof productsCoverResponses];
+
+export type productsBatchSpecsData = {
+    body: BatchSpecs;
+    path?: never;
+    query?: never;
+    url: '/api/v1/products/batch-specs';
+};
+
+export type productsBatchSpecsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type productsBatchSpecsError = productsBatchSpecsErrors[keyof productsBatchSpecsErrors];
+
+export type productsBatchSpecsResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type productsBatchSpecsResponse = productsBatchSpecsResponses[keyof productsBatchSpecsResponses];
 
 export type productsDownloadProductsTemplateData = {
     body?: never;
@@ -3461,7 +3627,10 @@ export type purchasesCreatePurchaseResponses = {
 export type purchasesCreatePurchaseResponse = purchasesCreatePurchaseResponses[keyof purchasesCreatePurchaseResponses];
 
 export type purchasesResolvePurchaseData = {
-    body?: never;
+    /**
+     * Body
+     */
+    body?: Receipt | null;
     path: {
         /**
          * Id

@@ -1,4 +1,5 @@
 import base64
+import re
 import uuid
 from datetime import datetime
 from typing import Annotated, Literal
@@ -205,6 +206,17 @@ def save(session: SessionDep, product: Product, body: ProductInput) -> ProductPu
     product.category = body.category
     if "description" in body.model_fields_set:
         product.description = body.description
+    refs = {v.image_ref for v in body.variants if v.image_ref}
+    refs.update(re.findall(r"!\[图片\]\(photo:([a-z0-9-]+)\)", product.description))
+    if refs:
+        allowed = {
+            str(i)
+            for i in session.exec(
+                select(GalleryImage.id).where(GalleryImage.product_id == product.id)
+            )
+        }
+        if refs - allowed:
+            raise HTTPException(422, "请重新选择本商品图库中的图片")
     previous = {v.code: v for v in product.variants}
     variants = []
     for item in body.variants:
@@ -214,7 +226,7 @@ def save(session: SessionDep, product: Product, body: ProductInput) -> ProductPu
                 item, update={"owner_id": product.owner_id, "product_id": product.id}
             )
         else:
-            variant.sqlmodel_update(item.model_dump())
+            variant.sqlmodel_update(item.model_dump(exclude_unset=True))
         variants.append(variant)
     product.variants = variants
     session.add(product)
@@ -224,6 +236,7 @@ def save(session: SessionDep, product: Product, body: ProductInput) -> ProductPu
 
 
 class DraftVariant(SQLModel):
+    image_ref: str = Field(default="", max_length=36)
     code: str = Field(max_length=64)
     spec: str = Field(max_length=100)
     cost: str = Field(max_length=24)
@@ -278,6 +291,29 @@ def checked_draft(
     if row.revision != ref.revision:
         raise HTTPException(409, "草稿已更新，请重新打开")
     return row
+
+
+class BatchSpecs(SQLModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=20)
+    cost_cents: int | None = Field(default=None, ge=0, le=999999999)
+    weight_g: int | None = Field(default=None, ge=0, le=10000000)
+
+
+@router.post("/batch-specs")
+def batch_specs(
+    session: SessionDep, current_user: CurrentUser, body: BatchSpecs
+) -> Message:
+    if body.cost_cents is None and body.weight_g is None:
+        raise HTTPException(422, "至少填写一项")
+    for pid in sorted(set(body.ids)):
+        product = owned(session, current_user, pid)
+        for v in product.variants:
+            if body.cost_cents is not None:
+                v.cost_cents = body.cost_cents
+            if body.weight_g is not None:
+                v.weight_g = body.weight_g
+    commit_product(session)
+    return Message(message="所选商品的规格已更新")
 
 
 @router.get("/template")
@@ -386,7 +422,18 @@ def create_product(
     session.add(product)
     session.flush()
     for index, data in enumerate(body.images):
-        session.add(GalleryImage(product_id=product.id, data=data, position=index))
+        image = GalleryImage(product_id=product.id, data=data, position=index)
+        session.add(image)
+        ref = f"new-{index}"
+        for variant in body.variants:
+            if variant.image_ref == ref:
+                variant.image_ref = str(image.id)
+        if body.description:
+            body.description = body.description.replace(
+                f"![图片](photo:{ref})", f"![图片](photo:{image.id})"
+            )
+    if len(body.description) > 12000:
+        raise HTTPException(422, "详情含图片引用，超过 12000 字")
     return save(session, product, body)
 
 

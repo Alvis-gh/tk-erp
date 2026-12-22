@@ -8,14 +8,12 @@ import { Link } from "../ui/Link"
 type NewAccountProps = {
   project_name: string
   username: string
-  password: string
   link: string
 }
 
 export default function NewAccount({
   project_name = "{{ project_name }}",
   username = "{{ username }}",
-  password = "{{ password }}",
   link = "{{ link }}",
 }: NewAccountProps) {
   return (
@@ -27,24 +25,22 @@ export default function NewAccount({
       <Heading>Welcome to {project_name}!</Heading>
       <Text style={bodyTextStyle}>Hi,</Text>
       <Text style={bodyTextStyle}>
-        Your account has been successfully created and is ready to use. These
-        are your credentials:
+        Your account is ready. Use the email below to sign in.
       </Text>
       <Callout>
         <Detail label="Username" value={username} />
-        <Detail label="Password" value={password} />
       </Callout>
       <Text style={bodyTextStyle}>
-        Get started by signing in to your dashboard:
+        Select Forgot password on the sign-in page to set your own password.
       </Text>
-      <LinkButton href={link}>Go to Dashboard</LinkButton>
+      <LinkButton href={link}>Sign in</LinkButton>
       <Text style={supportingTextStyle}>
         Or copy and paste this link into your browser:
         <br />
         <Link href={link}>{link}</Link>
       </Text>
       <Text style={supportingTextStyle}>
-        For security reasons, change your password after your first sign in.
+        If you did not expect this invitation, contact your administrator.
       </Text>
     </Layout>
   )

@@ -30,3 +30,10 @@ export function move<T>(items: T[], from: number, to: number) {
   result.splice(to, 0, item)
   return result
 }
+
+export type Photo = { ref: string; data: string }
+export function remap(text: string, refs: Map<string, string>) {
+  return text.replace(/!\[图片\]\(photo:([a-z0-9-]+)\)/g, (_, key: string) =>
+    refs.has(key) ? `![图片](photo:${refs.get(key)})` : "",
+  )
+}

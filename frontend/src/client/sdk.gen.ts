@@ -2,7 +2,7 @@
 
 import { type Client, formDataBodySerializer, type Options as Options2, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { fxRatesData, fxRatesErrors, fxRatesResponses, fxRefreshData, fxRefreshResponses, inventoryBalancesData, inventoryBalancesErrors, inventoryBalancesResponses, inventoryHistoryData, inventoryHistoryErrors, inventoryHistoryResponses, inventoryMoveData, inventoryMoveErrors, inventoryMoveResponses, inventorySaveWarehouseData, inventorySaveWarehouseErrors, inventorySaveWarehouseResponses, inventorySetMinimumData, inventorySetMinimumErrors, inventorySetMinimumResponses, inventoryWarehousesData, inventoryWarehousesResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginTestTokenData, loginTestTokenResponses, ordersActData, ordersActErrors, ordersActResponses, ordersCreateOrdersData, ordersCreateOrdersErrors, ordersCreateOrdersResponses, ordersDispatchData, ordersDispatchErrors, ordersDispatchResponses, ordersDownloadTemplateData, ordersDownloadTemplateResponses, ordersListOrdersData, ordersListOrdersErrors, ordersListOrdersResponses, ordersPreviewData, ordersPreviewErrors, ordersPreviewResponses, ordersReportData, ordersReportErrors, ordersReportResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, productsCoverData, productsCoverErrors, productsCoverResponses, productsCreateProductData, productsCreateProductErrors, productsCreateProductResponses, productsDeleteDraftData, productsDeleteDraftErrors, productsDeleteDraftResponses, productsDeleteProductData, productsDeleteProductErrors, productsDeleteProductResponses, productsDownloadProductsTemplateData, productsDownloadProductsTemplateResponses, productsDraftsData, productsDraftsErrors, productsDraftsResponses, productsOrderGalleryData, productsOrderGalleryErrors, productsOrderGalleryResponses, productsPreviewProductsData, productsPreviewProductsErrors, productsPreviewProductsResponses, productsReadDraftData, productsReadDraftErrors, productsReadDraftResponses, productsReadProductsData, productsReadProductsErrors, productsReadProductsResponses, productsSaveDraftData, productsSaveDraftErrors, productsSaveDraftResponses, productsUpdateProductData, productsUpdateProductErrors, productsUpdateProductResponses, purchasesAddSupplierData, purchasesAddSupplierErrors, purchasesAddSupplierResponses, purchasesCreatePurchaseData, purchasesCreatePurchaseErrors, purchasesCreatePurchaseResponses, purchasesEditSupplierData, purchasesEditSupplierErrors, purchasesEditSupplierResponses, purchasesListPurchasesData, purchasesListPurchasesErrors, purchasesListPurchasesResponses, purchasesListSkusData, purchasesListSkusResponses, purchasesListSuppliersData, purchasesListSuppliersResponses, purchasesRemoveSupplierData, purchasesRemoveSupplierErrors, purchasesRemoveSupplierResponses, purchasesResolvePurchaseData, purchasesResolvePurchaseErrors, purchasesResolvePurchaseResponses, shopsCreateShopData, shopsCreateShopErrors, shopsCreateShopResponses, shopsDeleteShopData, shopsDeleteShopErrors, shopsDeleteShopResponses, shopsReadShopData, shopsReadShopErrors, shopsReadShopResponses, shopsReadShopsData, shopsReadShopsErrors, shopsReadShopsResponses, shopsUpdateShopData, shopsUpdateShopErrors, shopsUpdateShopResponses, studioActivityData, studioActivityErrors, studioActivityResponses, studioAddImageData, studioAddImageErrors, studioAddImageResponses, studioChangeCategoryData, studioChangeCategoryErrors, studioChangeCategoryResponses, studioComposeData, studioComposeErrors, studioComposeResponses, studioEntriesData, studioEntriesErrors, studioEntriesResponses, studioGalleryData, studioGalleryErrors, studioGalleryResponses, studioImportProductsData, studioImportProductsErrors, studioImportProductsResponses, studioRemoveEntryData, studioRemoveEntryErrors, studioRemoveEntryResponses, studioRemoveImageData, studioRemoveImageErrors, studioRemoveImageResponses, studioWriteEntryData, studioWriteEntryErrors, studioWriteEntryResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersRegisterUserData, usersRegisterUserErrors, usersRegisterUserResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses } from './types.gen';
+import type { fxRatesData, fxRatesErrors, fxRatesResponses, fxRefreshData, fxRefreshResponses, inventoryBalancesData, inventoryBalancesErrors, inventoryBalancesResponses, inventoryHistoryData, inventoryHistoryErrors, inventoryHistoryResponses, inventoryMoveData, inventoryMoveErrors, inventoryMoveResponses, inventorySaveWarehouseData, inventorySaveWarehouseErrors, inventorySaveWarehouseResponses, inventorySetMinimumData, inventorySetMinimumErrors, inventorySetMinimumResponses, inventoryWarehousesData, inventoryWarehousesResponses, loginLoginAccessTokenData, loginLoginAccessTokenErrors, loginLoginAccessTokenResponses, loginRecoverPasswordData, loginRecoverPasswordErrors, loginRecoverPasswordHtmlContentData, loginRecoverPasswordHtmlContentErrors, loginRecoverPasswordHtmlContentResponses, loginRecoverPasswordResponses, loginResetPasswordData, loginResetPasswordErrors, loginResetPasswordResponses, loginTestTokenData, loginTestTokenResponses, ordersActData, ordersActErrors, ordersActResponses, ordersCreateOrdersData, ordersCreateOrdersErrors, ordersCreateOrdersResponses, ordersDispatchData, ordersDispatchErrors, ordersDispatchResponses, ordersDownloadTemplateData, ordersDownloadTemplateResponses, ordersListOrdersData, ordersListOrdersErrors, ordersListOrdersResponses, ordersPreviewData, ordersPreviewErrors, ordersPreviewResponses, ordersReportData, ordersReportErrors, ordersReportResponses, privateCreateUserData, privateCreateUserErrors, privateCreateUserResponses, productsBatchSpecsData, productsBatchSpecsErrors, productsBatchSpecsResponses, productsCoverData, productsCoverErrors, productsCoverResponses, productsCreateProductData, productsCreateProductErrors, productsCreateProductResponses, productsDeleteDraftData, productsDeleteDraftErrors, productsDeleteDraftResponses, productsDeleteProductData, productsDeleteProductErrors, productsDeleteProductResponses, productsDownloadProductsTemplateData, productsDownloadProductsTemplateResponses, productsDraftsData, productsDraftsErrors, productsDraftsResponses, productsOrderGalleryData, productsOrderGalleryErrors, productsOrderGalleryResponses, productsPreviewProductsData, productsPreviewProductsErrors, productsPreviewProductsResponses, productsReadDraftData, productsReadDraftErrors, productsReadDraftResponses, productsReadProductsData, productsReadProductsErrors, productsReadProductsResponses, productsSaveDraftData, productsSaveDraftErrors, productsSaveDraftResponses, productsUpdateProductData, productsUpdateProductErrors, productsUpdateProductResponses, purchasesAddSupplierData, purchasesAddSupplierErrors, purchasesAddSupplierResponses, purchasesCreatePurchaseData, purchasesCreatePurchaseErrors, purchasesCreatePurchaseResponses, purchasesEditSupplierData, purchasesEditSupplierErrors, purchasesEditSupplierResponses, purchasesListPurchasesData, purchasesListPurchasesErrors, purchasesListPurchasesResponses, purchasesListSkusData, purchasesListSkusResponses, purchasesListSuppliersData, purchasesListSuppliersResponses, purchasesRemoveSupplierData, purchasesRemoveSupplierErrors, purchasesRemoveSupplierResponses, purchasesResolvePurchaseData, purchasesResolvePurchaseErrors, purchasesResolvePurchaseResponses, shopsCreateShopData, shopsCreateShopErrors, shopsCreateShopResponses, shopsDeleteShopData, shopsDeleteShopErrors, shopsDeleteShopResponses, shopsReadShopData, shopsReadShopErrors, shopsReadShopResponses, shopsReadShopsData, shopsReadShopsErrors, shopsReadShopsResponses, shopsUpdateShopData, shopsUpdateShopErrors, shopsUpdateShopResponses, studioActivityData, studioActivityErrors, studioActivityResponses, studioAddImageData, studioAddImageErrors, studioAddImageResponses, studioAiSettingsData, studioAiSettingsResponses, studioChangeCategoryData, studioChangeCategoryErrors, studioChangeCategoryResponses, studioComposeData, studioComposeErrors, studioComposeResponses, studioEntriesData, studioEntriesErrors, studioEntriesResponses, studioGalleryData, studioGalleryErrors, studioGalleryResponses, studioImportProductsData, studioImportProductsErrors, studioImportProductsResponses, studioRemoveEntryData, studioRemoveEntryErrors, studioRemoveEntryResponses, studioRemoveImageData, studioRemoveImageErrors, studioRemoveImageResponses, studioSetAiData, studioSetAiErrors, studioSetAiResponses, studioWriteEntryData, studioWriteEntryErrors, studioWriteEntryResponses, usersCreateUserData, usersCreateUserErrors, usersCreateUserResponses, usersDeleteUserData, usersDeleteUserErrors, usersDeleteUserMeData, usersDeleteUserMeResponses, usersDeleteUserResponses, usersReadUserByIdData, usersReadUserByIdErrors, usersReadUserByIdResponses, usersReadUserMeData, usersReadUserMeResponses, usersReadUsersData, usersReadUsersErrors, usersReadUsersResponses, usersRegisterUserData, usersRegisterUserErrors, usersRegisterUserResponses, usersUpdatePasswordMeData, usersUpdatePasswordMeErrors, usersUpdatePasswordMeResponses, usersUpdateUserData, usersUpdateUserErrors, usersUpdateUserMeData, usersUpdateUserMeErrors, usersUpdateUserMeResponses, usersUpdateUserResponses, utilsHealthCheckData, utilsHealthCheckResponses, utilsTestEmailData, utilsTestEmailErrors, utilsTestEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -527,6 +527,34 @@ export class StudioService {
     }
 
     /**
+     * Ai Settings
+     */
+    public static aiSettings<ThrowOnError extends boolean = true>(options?: Options<studioAiSettingsData, ThrowOnError>) {
+        return (options?.client ?? client).get<studioAiSettingsResponses, unknown, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/studio/ai-settings',
+            ...options
+        });
+    }
+
+    /**
+     * Set Ai
+     */
+    public static setAi<ThrowOnError extends boolean = true>(options: Options<studioSetAiData, ThrowOnError>) {
+        return (options.client ?? client).put<studioSetAiResponses, studioSetAiErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/studio/ai-settings',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+
+    /**
      * Compose
      */
     public static compose<ThrowOnError extends boolean = true>(options: Options<studioComposeData, ThrowOnError>) {
@@ -673,6 +701,22 @@ export class ProductsService {
             security: [{ scheme: 'bearer', type: 'http' }],
             url: '/api/v1/products/cover/{id}',
             ...options
+        });
+    }
+
+    /**
+     * Batch Specs
+     */
+    public static batchSpecs<ThrowOnError extends boolean = true>(options: Options<productsBatchSpecsData, ThrowOnError>) {
+        return (options.client ?? client).post<productsBatchSpecsResponses, productsBatchSpecsErrors, ThrowOnError>({
+            responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/api/v1/products/batch-specs',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
         });
     }
 
@@ -907,7 +951,11 @@ export class PurchasesService {
             responseType: 'json',
             security: [{ scheme: 'bearer', type: 'http' }],
             url: '/api/v1/purchases/{id}/{action}',
-            ...options
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
         });
     }
 }

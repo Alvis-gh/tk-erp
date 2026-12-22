@@ -25,6 +25,7 @@ services:
       PROJECT_NAME: TK-ERP
       TK_FX_ENABLED: ${TK_FX_ENABLED:-true}
       TK_AI_ENDPOINT: ${TK_AI_ENDPOINT:-}
+      TK_AI_MODELS: ${TK_AI_MODELS:-}
       TK_AI_MODEL: ${TK_AI_MODEL:-}
       TK_AI_KEY: ${TK_AI_KEY:-}
       DATABASE_URL: postgresql://tk:${TK_DB_PASSWORD:?}@db:5432/tk

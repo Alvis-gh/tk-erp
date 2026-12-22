@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import useAuth from "@/hooks/useAuth"
+import { useWarehouses } from "@/hooks/useWarehouses"
 
 export const yuan = (cents: number) => `¥${(cents / 100).toFixed(2)}`
 const selectClass =
@@ -34,6 +35,7 @@ export function PurchaseEditor({
   pending: boolean
 }) {
   const { user } = useAuth()
+  const warehouses = useWarehouses()
   const [supplier, setSupplier] = useState("")
   const [rows, setRows] = useState([blank()])
   const {
@@ -60,6 +62,8 @@ export function PurchaseEditor({
       return toast.error("请选择有效的供应商和 SKU")
     save({
       supplier_id: supplier,
+      warehouse_id:
+        String(new FormData(e.currentTarget).get("destination") ?? "") || null,
       notes: String(new FormData(e.currentTarget).get("notes") ?? ""),
       lines: rows.map((r) => ({
         variant_id: r.sku,
@@ -99,6 +103,18 @@ export function PurchaseEditor({
             </option>
           ))}
         </select>
+        <label htmlFor="destination">计划入库仓（选填）</label>
+        <select className={selectClass} id="destination" name="destination">
+          <option value="">暂不分仓，首次收货时确定</option>
+          {warehouses.data?.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.name}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-muted-foreground">
+          指定后锁定仓库，待收货数量计入本仓在途。
+        </p>
         {isError ? (
           <Button type="button" variant="outline" onClick={() => refetch()}>
             重新加载 SKU

@@ -51,6 +51,10 @@ const kinds: Record<string, string> = {
 }
 const money = (c: number) =>
   `¥${(c / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const replenish = (r: StockRow) =>
+  r.minimum > 0
+    ? Math.max(0, 2 * r.minimum - r.available - (r.incoming ?? 0))
+    : 0
 const low = (r: StockRow) => r.minimum > 0 && r.available <= r.minimum
 type Edit = { kind: keyof typeof actions; row: StockRow; reference: string }
 type Change =
@@ -262,6 +266,33 @@ function Inventory() {
           </div>
         ))}
       </div>
+      {stock.data && !ledger && (
+        <div className="panel p-4 text-sm space-y-1">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 font-semibold">
+            <span>
+              本仓在途 {rows.reduce((n, r) => n + (r.incoming ?? 0), 0)} 件
+            </span>
+            <span>
+              未分仓采购 {rows.reduce((n, r) => n + (r.unassigned ?? 0), 0)} 件
+            </span>
+            <span>
+              建议补货 {rows.filter(low).reduce((n, r) => n + replenish(r), 0)}{" "}
+              件
+            </span>
+            <span>
+              预计成本{" "}
+              {money(
+                rows
+                  .filter(low)
+                  .reduce((n, r) => n + replenish(r) * r.cost_cents, 0),
+              )}
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            可用量达到或低于安全线时，建议补至安全库存的两倍，扣除本仓在途。未分仓采购跨仓共享，请先核对以免重复下单。
+          </p>
+        </div>
+      )}
       <div className="panel overflow-hidden">
         <div className="flex flex-wrap justify-between items-center gap-3 border-b p-4">
           <div className="flex gap-1 flex-wrap">
@@ -383,9 +414,14 @@ function Inventory() {
                     <p className="text-xs whitespace-nowrap">
                       可用 {r.available} · 预占 {r.reserved}
                     </p>
+                    <p className="text-xs text-muted-foreground">
+                      在途 {r.incoming ?? 0} · 未分仓 {r.unassigned ?? 0}
+                    </p>
                     {low(r) && (
                       <span className="text-xs ml-1 text-amber-700">
-                        {r.available ? "需补货" : "缺货"}
+                        {replenish(r)
+                          ? `需补货 · 建议补 ${replenish(r)} 件`
+                          : "在途可覆盖"}
                       </span>
                     )}
                   </div>
@@ -558,7 +594,7 @@ function Inventory() {
                     />
                   </div>
                   {dialog.kind === "minimum" ? (
-                    <p>在库数量小于或等于此值时预警。设为 0 关闭。</p>
+                    <p>可用数量小于或等于此值时预警。设为 0 关闭。</p>
                   ) : (
                     <>
                       {dialog.kind === "count" && (

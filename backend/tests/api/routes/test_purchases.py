@@ -65,6 +65,29 @@ def test_receipt(
     assert client.put(
         products + p["id"], headers=admin, json={**product, "name": "新名称"}
     ).is_success
+    expected = {item["variant_id"]: item["quantity"] for item in lines}
+    first = lines[0]["variant_id"]
+    partial = {"expected": expected, "quantities": {first: 1}}
+    assert (
+        client.post(
+            target + "/receive",
+            headers=admin,
+            json={**partial, "quantities": {first: 4}},
+        ).status_code
+        == 422
+    )
+    receipt = client.post(target + "/receive", headers=admin, json=partial).json()
+    assert receipt["received_at"] is None
+    assert stock() == [1, 0]
+    assert (
+        client.post(target + "/receive", headers=admin, json=partial).status_code == 409
+    )
+    assert client.post(target + "/cancel", headers=admin).status_code == 409
+    balances = client.get(
+        f"{settings.API_V1_STR}/inventory/{receipt['warehouse_id']}/stock",
+        headers=admin,
+    ).json()
+    assert next(row for row in balances if row["id"] == first)["incoming"] == 2
     with ThreadPoolExecutor(2) as pool:
         codes = list(
             pool.map(
@@ -80,8 +103,20 @@ def test_receipt(
     ).json()
     assert history["data"][0]["lines"][0]["product_name"] == "水杯"
     assert history["data"][0]["lines"][0]["price_cents"] == 190
-    other = client.post(base, headers=admin, json=body).json()
+    other = client.post(
+        base, headers=admin, json={**body, "warehouse_id": receipt["warehouse_id"]}
+    ).json()
+
+    def pending():
+        rows = client.get(
+            f"{settings.API_V1_STR}/inventory/{receipt['warehouse_id']}/stock",
+            headers=admin,
+        ).json()
+        return next(row for row in rows if row["id"] == first)["incoming"]
+
+    assert pending() == 3
     assert client.post(base + other["id"] + "/cancel", headers=admin).is_success
+    assert pending() == 0
     assert (
         client.post(base + other["id"] + "/receive", headers=admin).status_code == 409
     )

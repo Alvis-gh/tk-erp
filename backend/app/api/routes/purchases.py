@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import String, cast
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import col, func, or_, select
+from sqlmodel import Field, SQLModel, col, func, or_, select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.models import (
@@ -117,6 +117,8 @@ def create_purchase(
     session: SessionDep, current_user: CurrentUser, body: PurchaseInput
 ) -> PurchasePublic:
     supplier = supplier_for(session, current_user, body.supplier_id)
+    if body.warehouse_id and not session.get(Warehouse, body.warehouse_id):
+        raise HTTPException(404, "仓库不存在")
     items = {line.variant_id: line for line in body.lines}
     if len(items) != len(body.lines):
         raise HTTPException(422, "同一 SKU 请合并数量")
@@ -130,7 +132,10 @@ def create_purchase(
     if len(rows) != len(items):
         raise HTTPException(422, "请使用供应商所属账号的有效 SKU")
     order = Purchase(
-        supplier_id=supplier.id, supplier_name=supplier.name, notes=body.notes.strip()
+        warehouse_id=body.warehouse_id,
+        supplier_id=supplier.id,
+        supplier_name=supplier.name,
+        notes=body.notes.strip(),
     )
     order.lines = [
         PurchaseLine(
@@ -207,6 +212,11 @@ def list_purchases(
     )
 
 
+class Receipt(SQLModel):
+    quantities: dict[uuid.UUID, int] = Field(min_length=1, max_length=100)
+    expected: dict[uuid.UUID, int] = Field(min_length=1, max_length=100)
+
+
 @router.post("/{id}/{action}")
 def resolve_purchase(
     session: SessionDep,
@@ -214,6 +224,7 @@ def resolve_purchase(
     id: uuid.UUID,
     action: Literal["receive", "cancel"],
     warehouse_id: uuid.UUID = DEFAULT_WAREHOUSE,
+    body: Receipt | None = None,
 ) -> PurchasePublic:
     query = (
         select(Purchase)
@@ -240,24 +251,47 @@ def resolve_purchase(
         ).all()
         if not ids or len(locked) != len(order.lines):
             raise HTTPException(409, "采购明细缺少有效 SKU")
-        order.received_at = get_datetime_utc()
+        if order.warehouse_id and order.warehouse_id != warehouse_id:
+            raise HTTPException(409, "请使用采购单指定的仓库")
+        remaining = {
+            line.variant_id: line.quantity - line.received
+            for line in order.lines
+            if line.variant_id
+        }
+        if body and body.expected != remaining:
+            raise HTTPException(409, "待收数量已变化，请刷新并核对")
+        amounts = body.quantities if body else remaining
+        if not any(amounts.values()) or any(
+            k not in remaining or n < 0 or n > remaining[k] for k, n in amounts.items()
+        ):
+            raise HTTPException(422, "本次入库数量必须大于零且不能超过待收数量")
+        now = get_datetime_utc()
+        batch = uuid.uuid4()
         order.warehouse_id = warehouse_id
         for line in order.lines:
             if line.variant_id is None:
                 raise HTTPException(409, "采购明细缺少有效 SKU")
+            qty = amounts.get(line.variant_id, 0)
+            if not qty:
+                continue
+            line.received += qty
             session.add(
                 StockEntry(
                     warehouse_id=warehouse_id,
                     variant_id=line.variant_id,
-                    reference=order.id,
+                    reference=batch,
                     kind="purchase",
-                    delta=line.quantity,
-                    notes=order.supplier_name,
+                    delta=qty,
+                    notes=f"{order.supplier_name} · 采购单 {str(order.id)[:8].upper()}",
                     actor_id=current_user.id,
-                    created_at=order.received_at,
+                    created_at=now,
                 )
             )
+        if all(line.quantity == line.received for line in order.lines):
+            order.received_at = now
     else:
+        if any(line.received for line in order.lines):
+            raise HTTPException(409, "已部分入库，不能整单作废")
         order.cancelled_at = get_datetime_utc()
         for line in order.lines:
             line.variant_id = None

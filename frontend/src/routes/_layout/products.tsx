@@ -15,11 +15,14 @@ import {
   type ProductCreate,
   type ProductPublic,
   ProductsService,
+  StudioService,
 } from "@/client"
 import { download } from "@/components/Orders/Editor"
+import { BatchEdit } from "@/components/Studio/BatchSpecs"
 import { CatalogTools, Gallery } from "@/components/Studio/CatalogTools"
 import { Drafts } from "@/components/Studio/Drafts"
 import { ProductEditor } from "@/components/Studio/ProductEditor"
+import { remap } from "@/components/Studio/photos"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import useAuth from "@/hooks/useAuth"
@@ -56,7 +59,7 @@ const initial = {
   sort: "recent" as keyof typeof sorts,
 }
 const columns =
-  "lg:grid-cols-[18px_minmax(0,2.5fr)_minmax(0,1fr)_70px_82px_90px]"
+  "lg:grid-cols-[18px_minmax(0,2.5fr)_minmax(0,1fr)_70px_82px_124px]"
 const link = "text-teal-700 hover:underline dark:text-teal-300"
 const quote = (s: string) =>
   `"${/^\s*[=+@－＋＝＠-]|^[\t\r\n]/.test(s) ? "'" : ""}${s.replace(/"/g, '""')}"`
@@ -120,6 +123,31 @@ function Catalog() {
           query: { ...filter, limit: size },
         })
       ).data,
+  })
+  const copy = useMutation({
+    mutationFn: async (p: ProductPublic) => {
+      const images = (await StudioService.gallery({ path: { id: p.id } })).data
+      const refs = new Map(images.map((img, i) => [img.id ?? "", `new-${i}`]))
+      return {
+        name: `${p.name.slice(0, 145)} 副本`,
+        category: p.category ?? "",
+        description: remap(p.description ?? "", refs),
+        images: images.map((img) => img.data),
+        variants: p.variants.map((v) => ({
+          spec: v.spec,
+          code: "",
+          cost: money(v.cost_cents),
+          weight: String(v.weight_g),
+          image_ref: refs.get(v.image_ref ?? "") ?? "",
+        })),
+      }
+    },
+    onSuccess: (value) => {
+      setDraft(value)
+      setEditing(null)
+      toast.info("已复制商品，请为副本填写新 SKU 编码")
+    },
+    onError: handleError.bind(toast.error),
   })
   const change = useMutation({
     mutationFn: async (
@@ -283,6 +311,12 @@ function Catalog() {
           </label>
           {checked.length > 0 && (
             <>
+              {!restricted && (
+                <BatchEdit
+                  ids={checked.map((p) => p.id)}
+                  clear={() => select([])}
+                />
+              )}
               <span className={link}>已选 {checked.length} 款</span>
               <button
                 type="button"
@@ -408,6 +442,14 @@ function Catalog() {
                         </button>
                         <button
                           type="button"
+                          className={link}
+                          disabled={copy.isPending}
+                          onClick={() => copy.mutate(p)}
+                        >
+                          复制
+                        </button>
+                        <button
+                          type="button"
                           className="text-muted-foreground hover:text-destructive"
                           disabled={change.isPending}
                           onClick={() => {
@@ -478,6 +520,11 @@ function Catalog() {
           </div>
         )}
       </div>
+      {copy.isPending && (
+        <div className="fixed inset-0 z-50 bg-background/70 grid place-items-center">
+          正在复制商品资料…
+        </div>
+      )}
       {editing !== undefined && (
         <ProductEditor
           draft={draft}

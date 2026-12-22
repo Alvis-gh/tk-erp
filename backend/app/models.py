@@ -152,7 +152,14 @@ class NewPassword(SQLModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
+class AiPreference(SQLModel, table=True):
+    id: int = Field(default=1, primary_key=True)
+    enabled: bool = True
+    model: str = Field(default="", max_length=160)
+
+
 class VariantBase(SQLModel):
+    image_ref: str = Field(default="", max_length=36)
     code: str = Field(min_length=1, max_length=64)
     spec: str = Field(min_length=1, max_length=100)
     cost_cents: int = Field(ge=0, le=999999999)
@@ -273,6 +280,7 @@ class PurchaseItem(SQLModel):
 
 
 class PurchaseInput(SQLModel):
+    warehouse_id: uuid.UUID | None = None
     supplier_id: uuid.UUID
     lines: list[PurchaseItem] = Field(min_length=1, max_length=100)
     notes: str = Field(default="", max_length=300)
@@ -293,6 +301,7 @@ class Purchase(SQLModel, table=True):
 
 
 class PurchaseLine(SQLModel, table=True):
+    received: int = 0
     purchase_id: uuid.UUID = Field(
         foreign_key="purchase.id", ondelete="CASCADE", primary_key=True
     )
@@ -388,6 +397,8 @@ class StockAction(SQLModel):
 
 
 class StockRow(SQLModel):
+    incoming: int = 0
+    unassigned: int = 0
     reserved: int
     available: int
     id: uuid.UUID

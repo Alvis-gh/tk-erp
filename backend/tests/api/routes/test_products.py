@@ -85,7 +85,9 @@ def test_private_drafts_and_gallery(
         "name": "风衣",
         "category": "服装",
         "description": "**棉质**",
-        "variants": [{"code": code, "spec": "", "cost": "", "weight": ""}],
+        "variants": [
+            {"code": code, "spec": "", "cost": "", "weight": "", "image_ref": "new-1"}
+        ],
         "images": ["/9j/2Q==", "/9j/2Q=="],
     }
     first = client.post(drafts, headers=member, json=payload).json()
@@ -104,14 +106,23 @@ def test_private_drafts_and_gallery(
     body = dict(
         payload,
         draft=ref,
-        variants=[{"code": code, "spec": "M", "cost_cents": 5000, "weight_g": 150}],
+        description="**棉质**\n![图片](photo:new-0)",
+        variants=[
+            {
+                "image_ref": "new-1",
+                "code": code,
+                "spec": "M",
+                "cost_cents": 5000,
+                "weight_g": 150,
+            }
+        ],
     )
     assert (
         client.post(root, headers=member, json=dict(body, images=["bad"])).status_code
         == 422
     )
     product = client.post(root, headers=member, json=body).json()
-    assert product["description"] == payload["description"]
+    assert product["description"].startswith(payload["description"])
     assert client.post(root, headers=member, json=body).status_code == 404
     path = root + product["id"]
     images = client.get(
@@ -119,6 +130,26 @@ def test_private_drafts_and_gallery(
     ).json()
     ids = [x["id"] for x in images]
     assert len(ids) == 2
+    assert product["variants"][0]["image_ref"] == ids[1]
+    assert ids[0] in product["description"]
+    for image in ids:
+        assert (
+            client.delete(
+                f"{settings.API_V1_STR}/studio/gallery/{image}", headers=member
+            ).status_code
+            == 409
+        )
+    assert client.post(
+        root + "batch-specs",
+        headers=member,
+        json={"ids": [product["id"]], "weight_g": 200},
+    ).is_success
+    assert (
+        client.get(root, headers=member, params={"q": code}).json()["data"][0][
+            "variants"
+        ][0]["weight_g"]
+        == 200
+    )
     assert (
         client.put(path + "/gallery", headers=member, json=ids[:1]).status_code == 409
     )

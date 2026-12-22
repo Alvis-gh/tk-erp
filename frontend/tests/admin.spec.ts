@@ -7,7 +7,9 @@ import { logInUser } from "./utils/user"
 test("Admin page is accessible and shows correct title", async ({ page }) => {
   await page.goto("/admin")
   await expect(page.getByRole("heading", { name: "成员管理" })).toBeVisible()
-  await expect(page.getByText("创建账号，分配管理员或运营权限")).toBeVisible()
+  await expect(
+    page.getByText("创建账号，分配管理员、运营或只读权限"),
+  ).toBeVisible()
 })
 
 test("Add User button is visible", async ({ page }) => {

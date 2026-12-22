@@ -57,6 +57,7 @@ test("保存图文草稿、生成组合、试算和建档", async ({ page }) => 
   await page.getByRole("button", { name: "新增商品" }).click()
   const d = page.getByRole("dialog")
   await d.getByLabel("商品名称").fill(code)
+  await d.getByText("Markdown", { exact: true }).click()
   await d.getByLabel("商品详情", { exact: true }).fill("## 旅行杯\n- **轻巧**")
   const image = await page.screenshot({
     clip: { x: 0, y: 0, width: 60, height: 60 },
@@ -68,6 +69,8 @@ test("保存图文草稿、生成组合、试算和建档", async ({ page }) => 
       buffer: image,
     })),
   )
+  await d.getByText("可视化", { exact: true }).click()
+  await d.getByRole("button", { name: "插入配图 2" }).click()
   await d.getByText("设为主图").click()
   await d.getByText("保存草稿").click()
   await expect(d).toHaveCount(0)
@@ -78,7 +81,10 @@ test("保存图文草稿、生成组合、试算和建档", async ({ page }) => 
     .locator("../..")
     .getByText("继续编辑")
     .click()
-  await expect(d.locator("strong").filter({ hasText: "轻巧" })).toBeVisible()
+  await expect(
+    d.locator("aside strong").filter({ hasText: "轻巧" }),
+  ).toBeVisible()
+  await expect(d.getByRole("img", { name: "详情配图预览" })).toBeVisible()
   await expect(d.getByRole("img", { name: "主图预览" })).toBeVisible()
   await d.getByText(/批量生成 SKU/).click()
   await d.getByLabel("编码前缀").fill(code)
@@ -88,6 +94,7 @@ test("保存图文草稿、生成组合、试算和建档", async ({ page }) => 
   await d.getByLabel("统一重量").fill("100")
   await d.getByText("生成组合（4）").click()
   await expect(d.getByLabel("SKU 编码")).toHaveCount(4)
+  await d.getByLabel("规格图 1", { exact: true }).selectOption({ index: 2 })
   await d.getByText(/六国定价与利润试算/).click()
   await expect(d.getByText("¥15.00", { exact: true })).toBeVisible()
   await d.getByLabel("马来西亚 · MYR").fill("1.5")
@@ -96,6 +103,17 @@ test("保存图文草稿、生成组合、试算和建档", async ({ page }) => 
   await d.getByText("保存商品").click()
   const row = page.getByRole("article").filter({ hasText: code })
   await expect(row).toContainText("4 个 SKU")
+  await row.getByText("复制", { exact: true }).click()
+  await expect(d.getByLabel("商品名称")).toHaveValue(`${code} 副本`)
+  await expect(d.getByLabel("SKU 编码").first()).toHaveValue("")
+  await expect(d.getByRole("img", { name: "详情配图预览" })).toBeVisible()
+  await d.getByText("取消", { exact: true }).click()
+  await row.getByRole("checkbox").check()
+  await page.getByText("批量改成本和重量").click()
+  await d.getByLabel("成本（元）").fill("17")
+  page.once("dialog", (e) => e.accept())
+  await d.getByText("提交修改").click()
+  await expect(row).toContainText("¥17.00")
   await row.locator("img").click()
   await d.getByText("设为主图").click()
   await expect(page.getByText("图片顺序已更新")).toBeVisible()
@@ -105,4 +123,41 @@ test("保存图文草稿、生成组合、试算和建档", async ({ page }) => 
   await page.keyboard.press("Escape")
   page.once("dialog", (e) => e.accept())
   await row.getByText("删除").click()
+})
+
+test("可视化编辑与 AI 文案审核后回填", async ({ page }) => {
+  await page.route("**/studio/ai-settings", (r) =>
+    r.fulfill({
+      json: {
+        configured: true,
+        enabled: true,
+        model: "demo",
+        models: ["demo"],
+      },
+    }),
+  )
+  await page.route("**/studio/compose", async (r) => {
+    expect(r.request().postDataJSON()).toEqual({
+      mode: "生成标题",
+      text: "随行杯",
+      language: "泰语",
+    })
+    await r.fulfill({ json: { message: "แก้วน้ำ" } })
+  })
+  await page.goto("/products")
+  await page.getByRole("button", { name: "新增商品" }).click()
+  const d = page.getByRole("dialog")
+  const editor = d.getByRole("textbox", { name: "商品详情", exact: true })
+  await editor.fill("旅行杯")
+  await editor.press("ControlOrMeta+a")
+  await d.getByRole("button", { name: "加粗", exact: true }).click()
+  await expect(d.locator("aside strong")).toHaveText("旅行杯")
+  await d.getByText(/AI 商品助手/).click()
+  await d.getByLabel("AI 商品资料").fill("随行杯")
+  await d.getByLabel("生成语言").selectOption("泰语")
+  await d.getByText("生成标题", { exact: true }).click()
+  await expect(d.getByLabel("审核 AI 结果")).toHaveValue("แก้วน้ำ")
+  await expect(d.getByLabel("商品名称")).toHaveValue("")
+  await d.getByText("应用到商品标题").click()
+  await expect(d.getByLabel("商品名称")).toHaveValue("แก้วน้ำ")
 })

@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react"
 import { toast } from "sonner"
 import {
@@ -7,6 +7,7 @@ import {
   type ProductCreate,
   type ProductPublic,
   ProductsService,
+  StudioService,
 } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
@@ -18,8 +19,10 @@ import {
 import { Input } from "@/components/ui/input"
 import { handleError } from "@/utils"
 import { Gallery, useCover } from "./CatalogTools"
+import { ListingAssistant } from "./ListingAssistant"
 import { type Fields, Pricing } from "./Pricing"
 import { Details, Pictures, Preview } from "./ProductDetails"
+import { remap } from "./photos"
 import { blank, VariantGrid } from "./VariantGrid"
 
 const fees = {
@@ -108,6 +111,7 @@ export function ProductEditor({
         description: product?.description ?? "",
         images: [],
         variants: product?.variants.map((v) => ({
+          image_ref: v.image_ref,
           code: v.code,
           spec: v.spec,
           cost: (v.cost_cents / 100).toFixed(2),
@@ -115,6 +119,15 @@ export function ProductEditor({
         })) ?? [blank()],
       },
   )
+  const gallery = useQuery({
+    queryKey: ["gallery", product?.id],
+    enabled: !!product,
+    queryFn: async () =>
+      (await StudioService.gallery({ path: { id: product?.id ?? "" } })).data,
+  })
+  const photos = product
+    ? (gallery.data ?? []).map((img) => ({ ref: img.id ?? "", data: img.data }))
+    : form.images.map((data, i) => ({ ref: `new-${i}`, data }))
   const cover = useCover(product?.cover_id)
   const photo = product ? cover.data : form.images[0]
   const [dirty, setDirty] = useState(false)
@@ -140,6 +153,7 @@ export function ProductEditor({
     e.preventDefault()
     if (locked) return
     const variants = form.variants.map((v) => ({
+      image_ref: v.image_ref ?? "",
       code: v.code.trim().toUpperCase(),
       spec: v.spec.trim(),
       cost_cents: Math.round(Number(v.cost) * 100),
@@ -224,15 +238,49 @@ export function ProductEditor({
                         images={form.images}
                         busy={busy}
                         setBusy={setBusy}
-                        write={(images) => patch({ images })}
+                        write={(images, indices) => {
+                          if (!indices) {
+                            patch({ images })
+                            return
+                          }
+                          const refs = new Map(
+                            indices.map((from, to) => [
+                              `new-${from}`,
+                              `new-${to}`,
+                            ]),
+                          )
+                          const description = remap(form.description, refs)
+                          const variants = form.variants.map((v) => ({
+                            ...v,
+                            image_ref: refs.get(v.image_ref ?? "") ?? "",
+                          }))
+                          if (
+                            images.length < form.images.length &&
+                            (form.description !== description ||
+                              form.variants.some(
+                                (v, i) => v.image_ref && !variants[i].image_ref,
+                              )) &&
+                            !confirm(
+                              "移除图片将同步更新详情和规格中的图片引用，是否继续？",
+                            )
+                          )
+                            return
+                          patch({ images, variants, description })
+                        }}
                       />
                     )}
                   </section>
                   <section className="panel p-4 space-y-3 text-sm">
                     <h3 className="font-semibold">02　商品详情</h3>
                     <Details
+                      photos={photos}
                       value={form.description}
                       write={(description) => patch({ description })}
+                    />
+                    <ListingAssistant
+                      name={form.name}
+                      description={form.description}
+                      apply={patch}
                     />
                   </section>
                   <section className="panel p-4 space-y-3 text-sm">
@@ -240,6 +288,7 @@ export function ProductEditor({
                       03　规格明细 · {form.variants.length} 个 SKU
                     </h3>
                     <VariantGrid
+                      photos={photos}
                       rows={form.variants}
                       write={(variants) => patch({ variants })}
                     />
@@ -265,7 +314,10 @@ export function ProductEditor({
               <p className="text-xs text-muted-foreground break-all">
                 {form.category || "未分类"} · {form.variants.length} 个 SKU
               </p>
-              <Preview text={form.description || "填写详情后在此预览"} />
+              <Preview
+                photos={photos}
+                text={form.description || "填写详情后在此预览"}
+              />
             </aside>
           </div>
         </div>

@@ -121,6 +121,7 @@ def test_module_restriction(
 
 
 def test_composer(
+    normal_user_token_headers: dict[str, str],
     client: TestClient,
     superuser_token_headers: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
@@ -148,3 +149,32 @@ def test_composer(
 
     monkeypatch.setattr(httpx, "post", respond)
     assert send().json() == {"message": "Tea cup"}
+
+    path = base + "/ai-settings"
+    assert (
+        client.put(
+            path,
+            headers=normal_user_token_headers,
+            json={"enabled": False, "model": "unit-test"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.put(
+            path,
+            headers=superuser_token_headers,
+            json={"enabled": True, "model": "unknown"},
+        ).status_code
+        == 422
+    )
+    assert client.put(
+        path,
+        headers=superuser_token_headers,
+        json={"enabled": False, "model": "unit-test"},
+    ).is_success
+    assert send().status_code == 503
+    assert client.put(
+        path,
+        headers=superuser_token_headers,
+        json={"enabled": True, "model": "unit-test"},
+    ).is_success

@@ -9,6 +9,8 @@ from app.api.deps import CurrentUser, SessionDep, get_current_active_superuser
 from app.models import (
     Message,
     Product,
+    Purchase,
+    PurchaseLine,
     SafetyLevel,
     StockAction,
     StockEntry,
@@ -88,9 +90,30 @@ def balances(
         ).where(Variant.owner_id == current_user.id)
     minima = dict(session.exec(levels).all())
     rows = session.exec(query).all()
-    physical, held = quantities(session, warehouse_id, [v.id for v, _, _ in rows])
+    ids = [v.id for v, _, _ in rows]
+    physical, held = quantities(session, warehouse_id, ids)
+    outstanding = col(PurchaseLine.quantity) - col(PurchaseLine.received)
+    transit = session.exec(
+        select(
+            PurchaseLine.variant_id,
+            func.sum(outstanding).filter(col(Purchase.warehouse_id) == warehouse_id),
+            func.sum(outstanding).filter(col(Purchase.warehouse_id).is_(None)),
+        )
+        .join(Purchase, col(Purchase.id) == col(PurchaseLine.purchase_id))
+        .where(
+            col(PurchaseLine.variant_id).in_(ids),
+            col(Purchase.received_at).is_(None),
+            col(Purchase.cancelled_at).is_(None),
+        )
+        .group_by(col(PurchaseLine.variant_id))
+    )
+    pending = {
+        key: (int(assigned or 0), int(other or 0)) for key, assigned, other in transit
+    }
     return [
         StockRow(
+            incoming=pending.get(v.id, (0, 0))[0],
+            unassigned=pending.get(v.id, (0, 0))[1],
             id=v.id,
             name=name,
             code=v.code,

@@ -4,13 +4,14 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel import Field, SQLModel, col, select
 
-from app.api.deps import CurrentUser, SessionDep
+from app.api.deps import CurrentUser, SessionDep, get_current_active_superuser
 from app.api.routes.products import commit_product, owned, validate_images
 from app.models import (
     Activity,
+    AiPreference,
     DeskEntry,
     GalleryImage,
     Message,
@@ -113,6 +114,8 @@ def import_products(
     if sum(len(p.variants) for p in body.products) > 500:
         raise HTTPException(422, "一次最多导入 500 个 SKU")
     for item in body.products:
+        if any(v.image_ref for v in item.variants) or "](photo:" in item.description:
+            raise HTTPException(422, "批量导入不支持图片引用")
         product = Product(
             owner_id=current_user.id,
             name=item.name,
@@ -196,7 +199,11 @@ def remove_image(session: SessionDep, current_user: CurrentUser, id: UUID) -> Me
     image = session.get(GalleryImage, id)
     if not image:
         raise HTTPException(404, "图片不存在")
-    owned(session, current_user, image.product_id)
+    product = owned(session, current_user, image.product_id)
+    if f"![图片](photo:{image.id})" in product.description or any(
+        v.image_ref == str(image.id) for v in product.variants
+    ):
+        raise HTTPException(409, "请先移除详情或规格中的图片引用并保存商品")
     session.delete(image)
     session.commit()
     return Message(message="图片已移除")
@@ -210,13 +217,68 @@ class Prompt(SQLModel):
     text: str = Field(min_length=1, max_length=4000)
 
 
+class AiSettings(SQLModel):
+    enabled: bool
+    model: str = Field(max_length=160)
+
+
+class AiStatus(AiSettings):
+    configured: bool
+    models: list[str]
+
+
+def preferences(session: SessionDep) -> AiStatus:
+    setting = session.get(AiPreference, 1)
+    endpoint = os.getenv("TK_AI_ENDPOINT", "")
+    choices = list(
+        dict.fromkeys(
+            v.strip()
+            for v in [
+                os.getenv("TK_AI_MODEL", ""),
+                *os.getenv("TK_AI_MODELS", "").split(","),
+            ]
+            if v.strip() and len(v.strip()) <= 160
+        )
+    )
+    model = setting.model if setting else (choices[0] if choices else "")
+    return AiStatus(
+        enabled=setting.enabled if setting else True,
+        model=model,
+        models=choices,
+        configured=bool(
+            model in choices
+            and endpoint.startswith("https://")
+            and os.getenv("TK_AI_KEY")
+        ),
+    )
+
+
+@router.get("/ai-settings")
+def ai_settings(session: SessionDep, _current_user: CurrentUser) -> AiStatus:
+    return preferences(session)
+
+
+@router.put("/ai-settings", dependencies=[Depends(get_current_active_superuser)])
+def set_ai(session: SessionDep, body: AiSettings) -> AiStatus:
+    current = preferences(session)
+    if body.model and body.model not in current.models:
+        raise HTTPException(422, "请使用服务器已配置的模型")
+    setting = session.get(AiPreference, 1, with_for_update=True) or AiPreference()
+    setting.model = body.model
+    setting.enabled = body.enabled
+    session.add(setting)
+    session.commit()
+    return preferences(session)
+
+
 @router.post("/compose")
-def compose(_current_user: CurrentUser, body: Prompt) -> Message:
+def compose(session: SessionDep, _current_user: CurrentUser, body: Prompt) -> Message:
+    status = preferences(session)
     key = os.getenv("TK_AI_KEY")
     endpoint = os.getenv("TK_AI_ENDPOINT", "")
-    model = os.getenv("TK_AI_MODEL")
-    if not key or not endpoint.startswith("https://") or not model:
-        raise HTTPException(503, "未配置 AI 服务，可先手动编辑并保存草稿")
+    model = status.model
+    if not status.enabled or not status.configured:
+        raise HTTPException(503, "AI 服务未配置或已停用，可手动编辑草稿")
     try:
         response = httpx.post(
             endpoint,

@@ -7,6 +7,7 @@ import {
   PurchasesService as api,
   type PurchaseInput,
   type PurchasePublic,
+  type Receipt,
   type SupplierInput,
   type SupplierPublic,
 } from "@/client"
@@ -37,7 +38,12 @@ const states = {
 type Status = keyof typeof states
 type Action =
   | { order: PurchaseInput }
-  | { id: string; action: "cancel" | "receive"; warehouse_id?: string }
+  | {
+      id: string
+      action: "cancel" | "receive"
+      warehouse_id?: string
+      body?: Receipt
+    }
   | { remove: string }
   | { supplier: SupplierInput; id?: string }
 const sum = (o: PurchasePublic) =>
@@ -51,9 +57,12 @@ function Purchases() {
   const { user } = useAuth()
   const cache = useQueryClient()
   const warehouses = useWarehouses()
+  const [batch, setBatch] = useState<PurchasePublic>()
   const [destinations, setDestinations] = useState<Record<string, string>>({})
   const destination = (id: string) =>
-    destinations[id] ?? warehouses.data?.[0]?.id
+    orders.data?.data.find((o) => o.id === id)?.warehouse_id ??
+    destinations[id] ??
+    warehouses.data?.[0]?.id
   const [directory, setDirectory] = useState(false)
   const [editor, setEditor] = useState<"order" | "supplier" | SupplierPublic>()
   const [status, setStatus] = useState<Status>("all")
@@ -85,6 +94,7 @@ function Purchases() {
         await api.resolvePurchase({
           path: { id: a.id, action: a.action },
           query: { warehouse_id: a.warehouse_id },
+          body: a.body,
         })
       else if ("remove" in a)
         await api.removeSupplier({ path: { id: a.remove } })
@@ -93,6 +103,7 @@ function Purchases() {
       else await api.addSupplier({ body: a.supplier })
     },
     onSuccess: (_, a) => {
+      setBatch(undefined)
       setEditor(undefined)
       if ("order" in a) {
         setStatus("all")
@@ -108,7 +119,7 @@ function Purchases() {
       toast.success(
         "action" in a
           ? a.action === "receive"
-            ? "整单已入库，库存已更新"
+            ? "已登记本次收货，库存已更新"
             : "采购单已作废"
           : "order" in a
             ? "采购单已创建"
@@ -127,17 +138,28 @@ function Purchases() {
     },
   })
   const busy = restricted || change.isPending
-  function resolve(o: PurchasePublic, action: "cancel" | "receive") {
+  function resolve(
+    o: PurchasePublic,
+    action: "cancel" | "receive",
+    partial?: Record<string, number>,
+  ) {
+    const expected = Object.fromEntries(
+      o.lines.map((l) => [l.variant_id ?? "", l.quantity - (l.received ?? 0)]),
+    )
+    const quantities = partial ?? expected
+    const units = Object.values(quantities).reduce((a, b) => a + b, 0)
+    if (action === "receive" && !units) return toast.error("请填写本次实收数量")
     const target = warehouses.data?.find((w) => w.id === destination(o.id))
     if (action === "receive" && !target) return toast.error("请先选择入库仓库")
     const text =
       action === "receive"
-        ? `确认整单入库到「${target?.name}」？请先核对全部实收数量，入库后无法撤销。`
+        ? `确认本次 ${units} 件入库到「${target?.name}」？请先核对全部实收数量，入库后无法撤销。`
         : "确定作废采购单？作废后无法收货。"
     if (confirm(`${o.supplier_name} · ${number(o)} · ${yuan(sum(o))}\n${text}`))
       change.mutate({
         action,
         id: o.id,
+        body: action === "receive" ? { expected, quantities } : undefined,
         warehouse_id: action === "receive" ? target?.id : undefined,
       })
   }
@@ -145,11 +167,75 @@ function Purchases() {
   const needSupplier = !list.length
   return (
     <section className="space-y-5">
+      {batch && (
+        <Dialog
+          open
+          onOpenChange={(v) => {
+            if (!v && !busy) setBatch(undefined)
+          }}
+        >
+          <DialogContent className="max-h-[85dvh] overflow-auto">
+            <DialogTitle>分批收货 · {number(batch)}</DialogTitle>
+            <DialogDescription>
+              本次入库到{" "}
+              {
+                warehouses.data?.find((w) => w.id === destination(batch.id))
+                  ?.name
+              }
+              。未到货的规格填 0，首批入库后固定仓库。
+            </DialogDescription>
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const fd = new FormData(e.currentTarget)
+                resolve(
+                  batch,
+                  "receive",
+                  Object.fromEntries(
+                    Array.from(fd.entries(), ([k, v]) => [k, Number(v)]),
+                  ),
+                )
+              }}
+            >
+              {batch.lines.map((l) => {
+                const left = l.quantity - (l.received ?? 0)
+                return (
+                  left > 0 && (
+                    <label
+                      htmlFor={`receipt-${l.variant_id}`}
+                      className="flex items-center justify-between gap-2 text-sm"
+                      key={l.code}
+                    >
+                      <span className="break-all">
+                        {l.code} · {l.spec}
+                        <br />
+                        待收 {left} 件
+                      </span>
+                      <Input
+                        className="w-24"
+                        type="number"
+                        min="0"
+                        max={left}
+                        required
+                        defaultValue="0"
+                        id={`receipt-${l.variant_id}`}
+                        name={l.variant_id ?? ""}
+                      />
+                    </label>
+                  )
+                )
+              })}
+              <Button disabled={busy}>确认本次收货</Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
       <div className="flex flex-wrap gap-3 justify-between items-center">
         <div>
           <h1 className="text-2xl font-bold">采购管理</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            按供应商采购，整单收货后更新商品库库存
+            支持分批收货，每次确认后更新库存
           </p>
         </div>
         <Button
@@ -346,6 +432,12 @@ function Purchases() {
                           </p>
                         </div>
                         <div className="tabular-nums">
+                          {state === "pending" && (
+                            <span className="mr-3 text-xs text-muted-foreground">
+                              已收 {l.received ?? 0} · 待收{" "}
+                              {l.quantity - (l.received ?? 0)}
+                            </span>
+                          )}
                           {yuan(l.price_cents)} × {l.quantity}{" "}
                           <span className="ml-4 font-medium">
                             {yuan(l.quantity * l.price_cents)}
@@ -382,6 +474,7 @@ function Purchases() {
                             <select
                               id={`dest${o.id}`}
                               className={`${warehouseSelect} max-w-40`}
+                              disabled={!!o.warehouse_id}
                               value={destination(o.id) ?? ""}
                               onChange={(e) =>
                                 setDestinations({
@@ -401,17 +494,27 @@ function Purchases() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          disabled={busy}
+                          disabled={busy || o.lines.some((l) => l.received)}
                           onClick={() => resolve(o, "cancel")}
                         >
                           作废
                         </Button>
                         <Button
                           size="sm"
+                          variant="outline"
+                          disabled={busy || !destination(o.id)}
+                          onClick={() => setBatch(o)}
+                        >
+                          分批收货
+                        </Button>
+                        <Button
+                          size="sm"
                           disabled={busy || !destination(o.id)}
                           onClick={() => resolve(o, "receive")}
                         >
-                          确认入库
+                          {o.lines.some((l) => l.received)
+                            ? "剩余全部入库"
+                            : "确认入库"}
                         </Button>
                       </div>
                     ) : (

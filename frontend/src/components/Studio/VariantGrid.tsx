@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import type { DraftVariant } from "@/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import type { Photo } from "./photos"
 
 export const blank = () => ({ code: "", spec: "", cost: "", weight: "" })
 function parts(s: string) {
@@ -18,8 +19,10 @@ function parts(s: string) {
 }
 export function VariantGrid({
   rows,
+  photos,
   write,
 }: {
+  photos: Photo[]
   rows: DraftVariant[]
   write: (rows: DraftVariant[]) => void
 }) {
@@ -192,6 +195,34 @@ export function VariantGrid({
               />
             </label>
           ))}
+          {photos.length > 0 && (
+            <label className="flex gap-2 items-center sm:row-start-2 sm:col-span-3">
+              <select
+                aria-label={`规格图 ${i + 1}`}
+                value={row.image_ref ?? ""}
+                className="rounded border px-2 h-8 bg-background"
+                onChange={(e) =>
+                  write(
+                    rows.map((r, j) =>
+                      j === i ? { ...r, image_ref: e.target.value } : r,
+                    ),
+                  )
+                }
+              >
+                <option value="">沿用主图</option>
+                {photos.map((img, n) => (
+                  <option key={img.ref} value={img.ref}>
+                    图库第 {n + 1} 张
+                  </option>
+                ))}
+              </select>
+              <img
+                alt="规格图预览"
+                className="size-10 rounded object-contain"
+                src={`data:image/jpeg;base64,${(photos.find((p) => p.ref === row.image_ref) ?? photos[0]).data}`}
+              />
+            </label>
+          )}
           <Button
             type="button"
             variant="ghost"

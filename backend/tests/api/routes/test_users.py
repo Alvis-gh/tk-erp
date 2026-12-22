@@ -38,7 +38,8 @@ def test_create_user_new_email(
     client: TestClient, superuser_token_headers: dict[str, str], db: Session
 ) -> None:
     with (
-        patch("app.utils.send_email", return_value=None),
+        patch("app.api.routes.users.send_email", return_value=None) as notice,
+        patch("app.core.config.settings.EMAILS_FROM_EMAIL", settings.FIRST_SUPERUSER),
         patch("app.core.config.settings.SMTP_HOST", "smtp.example.com"),
         patch("app.core.config.settings.SMTP_USER", "admin@example.com"),
     ):
@@ -51,6 +52,9 @@ def test_create_user_new_email(
             json=data,
         )
         assert 200 <= r.status_code < 300
+        notice.assert_called_once()
+        assert password not in notice.call_args.kwargs["html_content"]
+        assert "/login" in notice.call_args.kwargs["html_content"]
         created_user = r.json()
         user = crud.get_user_by_email(session=db, email=username)
         assert user
