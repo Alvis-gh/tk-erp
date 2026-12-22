@@ -224,12 +224,16 @@ class VariantPublic(VariantBase):
 
 
 class ProductPublic(ProductBase):
+    created_at: datetime
+    cover_id: uuid.UUID | None = None
     owner_name: str
     id: uuid.UUID
     variants: list[VariantPublic]
 
 
 class ProductsPublic(SQLModel):
+    categories: list[str]
+    counts: dict[str, int]
     data: list[ProductPublic]
     count: int
     sku_count: int

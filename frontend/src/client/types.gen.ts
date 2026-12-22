@@ -450,6 +450,14 @@ export type ProductPublic = {
      */
     category?: string;
     /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Cover Id
+     */
+    cover_id?: string | null;
+    /**
      * Owner Name
      */
     owner_name: string;
@@ -467,6 +475,16 @@ export type ProductPublic = {
  * ProductsPublic
  */
 export type ProductsPublic = {
+    /**
+     * Categories
+     */
+    categories: Array<string>;
+    /**
+     * Counts
+     */
+    counts: {
+        [key: string]: number;
+    };
     /**
      * Data
      */
@@ -2739,6 +2757,18 @@ export type productsReadProductsData = {
          */
         q?: string;
         /**
+         * Category
+         */
+        category?: string | null;
+        /**
+         * View
+         */
+        view?: 'all' | 'stocked' | 'empty' | 'missing' | 'multiple';
+        /**
+         * Sort
+         */
+        sort?: 'recent' | 'stock_desc' | 'stock_asc' | 'cost_asc' | 'cost_desc';
+        /**
          * Skip
          */
         skip?: number;
@@ -2792,6 +2822,38 @@ export type productsCreateProductResponses = {
 };
 
 export type productsCreateProductResponse = productsCreateProductResponses[keyof productsCreateProductResponses];
+
+export type productsCoverData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/products/cover/{id}';
+};
+
+export type productsCoverErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type productsCoverError = productsCoverErrors[keyof productsCoverErrors];
+
+export type productsCoverResponses = {
+    /**
+     * Response Products-Cover
+     *
+     * Successful Response
+     */
+    200: string;
+};
+
+export type productsCoverResponse = productsCoverResponses[keyof productsCoverResponses];
 
 export type productsDeleteProductData = {
     body?: never;

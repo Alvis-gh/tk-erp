@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ImagePlus, Upload } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { type ProductInput, type ProductPublic, StudioService } from "@/client"
+import {
+  type ProductInput,
+  type ProductPublic,
+  ProductsService,
+  StudioService,
+} from "@/client"
 import { download } from "@/components/Orders/Editor"
 import { Button } from "@/components/ui/button"
 import {
@@ -47,7 +53,15 @@ function parse(text: string) {
   }
   return { products: [...items.values()], count: codes.size }
 }
-export function CatalogTools({ rows }: { rows: ProductPublic[] }) {
+export function CatalogTools({
+  rows,
+  selected,
+  onDone,
+}: {
+  rows: ProductPublic[]
+  selected: string[]
+  onDone: () => void
+}) {
   const [mode, set] = useState("")
   const [text, write] = useState("")
   const data = parse(text)
@@ -73,6 +87,7 @@ export function CatalogTools({ rows }: { rows: ProductPublic[] }) {
       toast.success(r.message)
       set("")
       write("")
+      onDone()
       for (const k of ["products", "purchase-skus", "inventory"])
         cache.invalidateQueries({ queryKey: [k] })
     },
@@ -86,6 +101,7 @@ export function CatalogTools({ rows }: { rows: ProductPublic[] }) {
       }}
     >
       <Button variant="outline" onClick={() => set("批量导入")}>
+        <Upload />
         批量导入
       </Button>
       <Button
@@ -163,8 +179,13 @@ export function CatalogTools({ rows }: { rows: ProductPublic[] }) {
               />
               {rows.map((p) => (
                 <label key={p.id} className="block">
-                  <input type="checkbox" name="id" value={p.id} /> {p.name} ·{" "}
-                  {p.category}
+                  <input
+                    type="checkbox"
+                    name="id"
+                    value={p.id}
+                    defaultChecked={selected.includes(p.id)}
+                  />{" "}
+                  {p.name} · {p.category}
                 </label>
               ))}
             </>
@@ -209,6 +230,14 @@ async function jpeg(file: File) {
 export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
   const [open, set] = useState(false)
   const path = { id: p.id }
+  const cache = useQueryClient()
+  const cover = useQuery({
+    queryKey: ["cover", p.cover_id],
+    enabled: !!p.cover_id,
+    staleTime: 300000,
+    queryFn: async () =>
+      (await ProductsService.cover({ path: { id: p.cover_id ?? "" } })).data,
+  })
   const query = useQuery({
     queryKey: ["gallery", p.id],
     enabled: open,
@@ -227,6 +256,7 @@ export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
     },
     onSuccess: (r) => {
       query.refetch()
+      cache.invalidateQueries({ queryKey: ["products"] })
       toast.success(r.message)
     },
     onError: (e) => {
@@ -236,9 +266,27 @@ export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
   })
   return (
     <Dialog open={open} onOpenChange={set}>
-      <Button size="sm" variant="ghost" onClick={() => set(true)}>
-        图库
-      </Button>
+      <button
+        type="button"
+        onClick={() => set(true)}
+        className="flex size-16 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed bg-muted/50 text-xs text-muted-foreground hover:border-teal-500 hover:text-teal-600"
+      >
+        {cover.data ? (
+          <>
+            <img
+              alt={p.name}
+              src={`data:image/jpeg;base64,${cover.data}`}
+              className="size-full rounded-md object-cover"
+            />
+            <span className="sr-only">图库</span>
+          </>
+        ) : (
+          <>
+            <ImagePlus className="size-5" />
+            图库
+          </>
+        )}
+      </button>
       <DialogContent className="max-h-[85dvh] overflow-auto">
         <DialogTitle>{p.name} · 图库</DialogTitle>
         <DialogDescription>

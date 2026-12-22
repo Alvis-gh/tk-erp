@@ -39,7 +39,20 @@ def test_catalog(
     assert client.put(hidden, headers=member, json=body).status_code == 404
     assert client.delete(hidden, headers=member).status_code == 404
     result = client.get(path, headers=member, params={"q": code}).json()
-    assert result == {"count": 1, "sku_count": 1, "data": [product]}
+    assert result["data"] == [product] and result["sku_count"] == 1
+    assert result["counts"] == {
+        "all": 1,
+        "stocked": 0,
+        "empty": 1,
+        "multiple": 0,
+        "missing": 1,
+    }
+    assert (
+        client.get(path, headers=member, params={"q": code, "category": "其他"}).json()[
+            "count"
+        ]
+        == 0
+    )
     assert (
         client.get(path, headers=admin, params={"q": code, "limit": 1}).json()["count"]
         == 2
