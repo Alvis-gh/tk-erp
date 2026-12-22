@@ -4,6 +4,7 @@ import { Plus } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { type ShopCreate, type ShopPublic, ShopsService } from "@/client"
+import { TikTokPreview } from "@/components/TikTokPreview"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -70,6 +71,7 @@ function Shops() {
           新增店铺
         </Button>
       </div>
+      <TikTokPreview />
       {result.isPending ? (
         <p>正在加载…</p>
       ) : result.isError ? (

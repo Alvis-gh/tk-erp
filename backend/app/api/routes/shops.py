@@ -1,14 +1,55 @@
 import uuid
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, HTTPException, Query
+from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, func, select
 
 from app.api.deps import CurrentUser, SessionDep
-from app.models import Message, Shop, ShopCreate, ShopPublic, ShopsPublic, ShopUpdate
+from app.models import (
+    Message,
+    Shop,
+    ShopCreate,
+    ShopPublic,
+    ShopsPublic,
+    ShopUpdate,
+    Variant,
+)
+from app.tiktok import Market, PlatformError, Scenario
+from app.tiktok_mock import Preview, simulate
 
 router = APIRouter(prefix="/shops", tags=["shops"])
+
+
+@router.get("/tiktok/preview")
+def tiktok_preview(
+    session: SessionDep,
+    current_user: CurrentUser,
+    market: Market = "MY",
+    scenario: Scenario = "normal",
+) -> Preview:
+    try:
+        preview = simulate(market, scenario)
+    except PlatformError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    except (ValidationError, httpx.HTTPError) as exc:
+        raise HTTPException(502, "模拟接口响应异常") from exc
+    codes = {
+        sku.seller_sku
+        for product in preview.products
+        for sku in product.skus
+        if sku.seller_sku
+    }
+    preview.matched = sorted(
+        session.exec(
+            select(Variant.code).where(
+                Variant.owner_id == current_user.id, col(Variant.code).in_(codes)
+            )
+        ).all()
+    )
+    return preview
 
 
 @router.get("/", response_model=ShopsPublic)

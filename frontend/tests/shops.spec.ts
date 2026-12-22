@@ -64,8 +64,8 @@ test("店铺切换、市场筛选、列偏好与安全导出", async ({ page }) 
 test("筛选覆盖后端分页并可跨页勾选", async ({ page }) => {
   const shops = Array.from({ length: 101 }, (_, i) => ({
     id: String(i),
-    shop_code: "shop-" + i,
-    name: "测试店" + i,
+    shop_code: `shop-${i}`,
+    name: `测试店${i}`,
     market: i === 100 ? "MY" : "SG",
     notes: "",
   }))
@@ -89,4 +89,27 @@ test("筛选覆盖后端分页并可跨页勾选", async ({ page }) => {
   await page.getByLabel("市场筛选").selectOption("MY")
   await expect(page.getByText("测试店100", { exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "导出筛选结果" })).toBeVisible()
+})
+
+test("模拟同步切换站点、限流恢复和失败清屏", async ({ page }) => {
+  await page.goto("/shops")
+  const start = page.getByRole("button", { name: "运行模拟同步" })
+  await start.click()
+  await expect(page.getByText(/MY 模拟店 · 已读取 4 页/)).toBeVisible()
+  await expect(page.getByText(/MYR 39.90/).first()).toBeVisible()
+  await page.getByLabel("模拟站点").selectOption("TH")
+  const mode = page.getByLabel("模拟场景")
+  await mode.selectOption("throttled")
+  await start.click()
+  await expect(
+    page.getByText(/TH 模拟店 · 已读取 4 页 · 重试 1 次/),
+  ).toBeVisible()
+  await expect(page.getByText(/THB 299/).first()).toBeVisible()
+  await mode.selectOption("expired")
+  await start.click()
+  await expect(page.getByText(/模拟中止 · 授权失效/)).toBeVisible()
+  await expect(page.getByText(/THB 299/)).toHaveCount(0)
+  await mode.selectOption("repeat_cursor")
+  await start.click()
+  await expect(page.getByText(/模拟中止 · 分页游标异常/)).toBeVisible()
 })

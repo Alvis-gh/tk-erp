@@ -466,6 +466,28 @@ export type HTTPValidationError = {
 };
 
 /**
+ * Item
+ */
+export type Item = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Sku Id
+     */
+    sku_id: string;
+    /**
+     * Product Id
+     */
+    product_id: string;
+    /**
+     * Seller Sku
+     */
+    seller_sku?: string;
+};
+
+/**
  * Message
  */
 export type Message = {
@@ -487,6 +509,25 @@ export type NewPassword = {
      * New Password
      */
     new_password: string;
+};
+
+/**
+ * Order
+ */
+export type Order = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Status
+     */
+    status: string;
+    payment: Payment;
+    /**
+     * Line Items
+     */
+    line_items: Array<Item>;
 };
 
 /**
@@ -585,6 +626,20 @@ export type OrderInput = {
 };
 
 /**
+ * Payment
+ */
+export type Payment = {
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Total Amount
+     */
+    total_amount: string;
+};
+
+/**
  * PickLocation
  */
 export type PickLocation = {
@@ -613,6 +668,44 @@ export type Picture = {
 };
 
 /**
+ * Preview
+ */
+export type Preview = {
+    /**
+     * Mode
+     */
+    mode?: 'mock';
+    /**
+     * Shop Name
+     */
+    shop_name: string;
+    /**
+     * Market
+     */
+    market: 'MY' | 'TH' | 'VN' | 'PH' | 'SG' | 'ID';
+    /**
+     * Pages
+     */
+    pages: number;
+    /**
+     * Retries
+     */
+    retries: number;
+    /**
+     * Products
+     */
+    products: Array<Product>;
+    /**
+     * Orders
+     */
+    orders: Array<Order>;
+    /**
+     * Matched
+     */
+    matched: Array<string>;
+};
+
+/**
  * PrivateUserCreate
  */
 export type PrivateUserCreate = {
@@ -632,6 +725,28 @@ export type PrivateUserCreate = {
      * Is Verified
      */
     is_verified?: boolean;
+};
+
+/**
+ * Product
+ */
+export type Product = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Skus
+     */
+    skus: Array<Sku>;
 };
 
 /**
@@ -1357,6 +1472,24 @@ export type ShopsPublic = {
 };
 
 /**
+ * Sku
+ */
+export type Sku = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Seller Sku
+     */
+    seller_sku?: string;
+    /**
+     * Inventory
+     */
+    inventory?: Array<Stock>;
+};
+
+/**
  * SkuChoice
  */
 export type SkuChoice = {
@@ -1384,6 +1517,20 @@ export type SkuChoice = {
      * Cost Cents
      */
     cost_cents: number;
+};
+
+/**
+ * Stock
+ */
+export type Stock = {
+    /**
+     * Warehouse Id
+     */
+    warehouse_id: string;
+    /**
+     * Quantity
+     */
+    quantity: number;
 };
 
 /**
@@ -3021,6 +3168,40 @@ export type studioActivityResponses = {
 };
 
 export type studioActivityResponse = studioActivityResponses[keyof studioActivityResponses];
+
+export type shopsTiktokPreviewData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Market
+         */
+        market?: 'MY' | 'TH' | 'VN' | 'PH' | 'SG' | 'ID';
+        /**
+         * Scenario
+         */
+        scenario?: 'normal' | 'throttled' | 'expired' | 'repeat_cursor';
+    };
+    url: '/api/v1/shops/tiktok/preview';
+};
+
+export type shopsTiktokPreviewErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type shopsTiktokPreviewError = shopsTiktokPreviewErrors[keyof shopsTiktokPreviewErrors];
+
+export type shopsTiktokPreviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: Preview;
+};
+
+export type shopsTiktokPreviewResponse = shopsTiktokPreviewResponses[keyof shopsTiktokPreviewResponses];
 
 export type shopsReadShopsData = {
     body?: never;

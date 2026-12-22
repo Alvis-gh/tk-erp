@@ -6,7 +6,15 @@
 
 面向 TikTok Shop 运营团队的中文店铺管理系统，基于 [Full Stack FastAPI Template](https://github.com/fastapi/full-stack-fastapi-template) 开发，沿用 [MIT 许可](LICENSE)。
 
-## V0.9.31 试用指南
+## V0.9.32 试用指南
+
+### TikTok Shop 模拟联调
+
+打开 **店铺管理 → TikTok Shop API → 运行模拟同步**。无需账号授权或真实密钥，可选六个东南亚站点。每次展示两款虚构商品和两笔虚构订单，按当前用户的 SKU 编码精确匹配。可测试首次限流重试、授权失效及重复分页游标。预览不会创建店铺、商品或订单，也不会更新实际库存。
+
+后端仅使用内存模拟传输，按 202309 接口实现 JSON 请求签名、授权店铺查询、商品列表与详情、订单列表的部分字段。当前不支持真实授权、写入平台或自动同步。拿到权限后仍需核验实际响应字段、授权范围和地区差异。
+
+官方参考：[公共参数](https://partner.tiktokshop.com/docv2/page/common-parameters) · [授权店铺](https://partner.tiktokshop.com/docv2/page/6507ead7b99d5302be949ba9) · [商品搜索](https://partner.tiktokshop.com/docv2/page/6503081a56e2bb0289dd6d7d) · [商品接口指南](https://partner.tiktokshop.com/docv2/page/solution-guidance-product-api) · [订单列表](https://partner.tiktokshop.com/docv2/page/get-order-list-202309)
 
 ### 仓储与发货
 
