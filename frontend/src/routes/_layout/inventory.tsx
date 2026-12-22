@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import useAuth from "@/hooks/useAuth"
+import { useLocked } from "@/hooks/useLocked"
 import { useWarehouses, warehouseSelect } from "@/hooks/useWarehouses"
 import { handleError } from "@/utils"
 
@@ -64,6 +65,7 @@ function reference() {
   ).join("")
 }
 function Inventory() {
+  const restricted = useLocked("inventory")
   const { user } = useAuth()
   const cache = useQueryClient()
   const warehouses = useWarehouses()
@@ -393,6 +395,7 @@ function Inventory() {
                   </div>
                   <button
                     type="button"
+                    disabled={restricted}
                     className="text-left hover:text-primary underline underline-offset-4"
                     onClick={() =>
                       setEdit({
@@ -412,6 +415,7 @@ function Inventory() {
                       size="sm"
                       variant={kind === "in" ? "default" : "outline"}
                       disabled={
+                        restricted ||
                         change.isPending ||
                         ((kind === "out" || kind === "transfer") &&
                           !r.available)

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import useAuth from "@/hooks/useAuth"
+import { useLocked } from "@/hooks/useLocked"
 import { useWarehouses, warehouseSelect } from "@/hooks/useWarehouses"
 import { handleError } from "@/utils"
 
@@ -46,6 +47,7 @@ const date = (s: string) =>
 const number = (o: PurchasePublic) => o.id.slice(0, 8).toUpperCase()
 
 function Purchases() {
+  const restricted = useLocked("purchases")
   const { user } = useAuth()
   const cache = useQueryClient()
   const warehouses = useWarehouses()
@@ -124,7 +126,7 @@ function Purchases() {
       )
     },
   })
-  const busy = change.isPending
+  const busy = restricted || change.isPending
   function resolve(o: PurchasePublic, action: "cancel" | "receive") {
     const target = warehouses.data?.find((w) => w.id === destination(o.id))
     if (action === "receive" && !target) return toast.error("请先选择入库仓库")
@@ -222,7 +224,12 @@ function Purchases() {
                 )}
               </div>
               <div>
-                <Button variant="ghost" size="sm" onClick={() => setEditor(s)}>
+                <Button
+                  disabled={restricted}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setEditor(s)}
+                >
                   编辑
                 </Button>
                 <Button
@@ -357,7 +364,7 @@ function Purchases() {
                       共 {o.lines.reduce((n, l) => n + l.quantity, 0)} 件 · 合计{" "}
                       <strong className="text-base">{yuan(sum(o))}</strong>
                     </span>
-                    {state === "pending" ? (
+                    {state === "pending" && !restricted ? (
                       <div className="ml-auto flex flex-wrap gap-2 items-center">
                         {warehouses.isError ? (
                           <Button

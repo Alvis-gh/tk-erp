@@ -8,6 +8,7 @@ import {
   type ProductPublic,
   ProductsService,
 } from "@/client"
+import { CatalogTools, Gallery } from "@/components/Studio/CatalogTools"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import useAuth from "@/hooks/useAuth"
+import { useLocked } from "@/hooks/useLocked"
 import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/products")({
@@ -28,6 +30,7 @@ const size = 20
 const money = (cents: number) => (cents / 100).toFixed(2)
 
 function Catalog() {
+  const restricted = useLocked("products")
   const { user } = useAuth()
   const cache = useQueryClient()
   const [editing, setEditing] = useState<ProductPublic | null>()
@@ -82,17 +85,22 @@ function Catalog() {
   })
   return (
     <section className="space-y-5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold">商品库</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             独立管理本地商品，不受店铺筛选影响
           </p>
         </div>
-        <Button onClick={() => setEditing(null)}>
-          <Plus />
-          新增商品
-        </Button>
+        {!restricted && (
+          <div className="flex gap-2 flex-wrap">
+            <CatalogTools rows={data?.data ?? []} />
+            <Button onClick={() => setEditing(null)}>
+              <Plus />
+              新增商品
+            </Button>
+          </div>
+        )}
       </div>
       <div className="panel overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b">
@@ -132,6 +140,7 @@ function Catalog() {
                 : "同款不同颜色、尺码可分别设置 SKU，后续用于采购和库存管理。"}
             </p>
             <Button
+              disabled={restricted && !filter.q}
               variant="outline"
               onClick={() => (filter.q ? setSearch("") : setEditing(null))}
             >
@@ -150,32 +159,37 @@ function Catalog() {
                       {user?.is_superuser && ` · 维护人 ${p.owner_name}`}
                     </p>
                   </div>
-                  <div className="flex">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setEditing(p)}
-                    >
-                      编辑
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive"
-                      disabled={change.isPending}
-                      onClick={() => {
-                        if (
-                          confirm(
-                            "确定删除「" +
-                              p.name +
-                              "」及其全部 SKU？此操作无法撤销。",
-                          )
-                        )
-                          change.mutate({ remove: p.id })
-                      }}
-                    >
-                      删除
-                    </Button>
+                  <div className="flex flex-wrap">
+                    <Gallery p={p} locked={restricted} />
+                    {!restricted && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setEditing(p)}
+                        >
+                          编辑
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive"
+                          disabled={change.isPending}
+                          onClick={() => {
+                            if (
+                              confirm(
+                                "确定删除「" +
+                                  p.name +
+                                  "」及其全部 SKU？此操作无法撤销。",
+                              )
+                            )
+                              change.mutate({ remove: p.id })
+                          }}
+                        >
+                          删除
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
                 <div className="divide-y px-4">

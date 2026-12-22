@@ -15,9 +15,16 @@ const date = (back = 0) =>
 const dimensions = { by_day: "日期", by_shop: "店铺", by_currency: "原币种" }
 const values = (v: Totals) => [
   v.orders ?? 0,
-  ...[v.sales, v.refunds, v.cost, v.fees, v.shipping, v.profit].map((x) =>
-    amount(x ?? 0),
-  ),
+  ...[
+    v.sales,
+    v.refunds,
+    v.cost,
+    v.fees,
+    v.shipping,
+    v.extra,
+    v.difference,
+    v.profit,
+  ].map((x) => amount(x ?? 0)),
 ]
 const quote = (s: string) =>
   `"${/^\s*[=+@－＋＝＠-]|^[\t\r\n]/.test(s) ? "'" : ""}${s.replace(/"/g, '""')}"`
@@ -51,6 +58,8 @@ function Reports() {
     "商品成本",
     "平台费",
     "运费",
+    "附加费",
+    "回款差额",
     "利润",
   ]
   const t = report?.totals
@@ -132,8 +141,9 @@ function Reports() {
             ))}
           </section>
           <p className="text-muted-foreground">
-            发货后计入收支，利润 = 销售额 − 退款 − 商品成本 − 平台费 −
-            运费。售后更新原订单期间的报表。
+            发货后计入收支，利润 = 销售额 − 退款 − 商品成本 − 平台费 − 运费 −
+            附加费 + 回款差额。已核 {t.settled}{" "}
+            单，差额为实收减预计回款。售后回算原期间。
           </p>
           <section className="panel p-4 space-y-4">
             <div className="flex flex-wrap items-center gap-2">

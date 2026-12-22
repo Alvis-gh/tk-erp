@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 test("订单预占、发货、经营报表及退货", async ({ page }) => {
-  const code = "ORD" + Date.now()
+  const code = `ORD${Date.now()}`
   const d = page.getByRole("dialog")
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true })
@@ -30,7 +30,7 @@ test("订单预占、发货、经营报表及退货", async ({ page }) => {
   await expect(row).toContainText("4 件")
   await page.goto("/orders")
   await button("手动录单").click()
-  await d.getByLabel("店铺").selectOption({ label: code + " · MY" })
+  await d.getByLabel("店铺").selectOption({ label: `${code} · MY` })
   await d.getByLabel("商品 / SKU").selectOption(code)
   await d.getByLabel("单价").fill("20")
   await button("创建订单").click()
@@ -48,7 +48,16 @@ test("订单预占、发货、经营报表及退货", async ({ page }) => {
   const download = page.waitForEvent("download")
   await button("导出 CSV").click()
   expect((await download).suggestedFilename()).toContain("CNY.csv")
-  await page.goto("/orders")
+  await page.goto("/")
+  await page.getByRole("link", { name: /本期未核回款/ }).click()
+  await expect(page).toHaveURL(/unsettled7/)
+  await row.getByText("修改费用").click()
+  await d.getByLabel("广告费").fill("2")
+  await d.getByLabel("实收回款").fill("19")
+  await button("确认修改费用").click()
+  await expect(row).toHaveCount(0)
+  await button("全部").click()
+  await expect(row).toContainText("8.50")
   await row.getByText("退货入库").click()
   await d.getByLabel("原因").fill("整单退回")
   await button("确认退货入库").click()

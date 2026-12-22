@@ -126,6 +126,9 @@ export function Editor({
       orders: [
         {
           number: get("number"),
+          ordered_at: get("placed")
+            ? new Date(`${get("placed")}+08:00`).toISOString()
+            : null,
           currency,
           rate_e8:
             currency === "CNY"
@@ -235,7 +238,12 @@ export function Editor({
                 <div className="max-h-64 overflow-auto divide-y">
                   {preview.map((o) => (
                     <div key={o.number} className="py-2 break-all">
-                      <strong>{o.number}</strong> · {o.currency}{" "}
+                      <strong>{o.number}</strong>{" "}
+                      {o.ordered_at &&
+                        new Date(o.ordered_at).toLocaleString("zh-CN", {
+                          timeZone: "Asia/Shanghai",
+                        })}{" "}
+                      · {o.currency}{" "}
                       {amount(
                         o.lines.reduce(
                           (n, l) => n + l.price_cents * l.quantity,
@@ -255,6 +263,10 @@ export function Editor({
           ) : (
             <>
               <div className="grid gap-3 grid-cols-2 sm:grid-cols-[2fr_1fr_1fr]">
+                <label htmlFor="placed" className="col-span-full">
+                  下单时间（北京时间，留空使用当前时间）
+                  <Input name="placed" id="placed" type="datetime-local" />
+                </label>
                 <label htmlFor="number" className="col-span-2 sm:col-span-1">
                   订单号
                   <Input

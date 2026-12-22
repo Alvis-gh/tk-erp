@@ -21,8 +21,8 @@ const columns = {
 type Column = keyof typeof columns
 const keys = Object.keys(columns) as Column[]
 function csvCell(text: string) {
-  const safe = /^[\s\uFEFF]*[=+@\-＝＋＠－]/u.test(text) ? "'" + text : text
-  return '"' + safe.replace(/"/g, '""') + '"'
+  const safe = /^[\s\uFEFF]*[=+@\-＝＋＠－]/u.test(text) ? `'${text}` : text
+  return `"${safe.replace(/"/g, '""')}"`
 }
 function download(shops: ShopPublic[]) {
   const data = [
@@ -60,7 +60,7 @@ export function ShopTable({
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(15)
   const [checked, setChecked] = useState<string[]>([])
-  const key = "tk:columns:" + user?.id
+  const key = `tk:columns:${user?.id}`
   const [hidden, setHidden] = useState(() =>
     keys.filter((k) => localStorage.getItem(key)?.split(",").includes(k)),
   )
@@ -129,7 +129,7 @@ export function ShopTable({
           />
           <select
             aria-label="排序"
-            className={control + " pl-8"}
+            className={`${control} pl-8`}
             value={sort}
             onChange={(e) => {
               setSort(e.target.value)
@@ -231,7 +231,7 @@ export function ShopTable({
                 <td className="pl-4">
                   <input
                     type="checkbox"
-                    aria-label={"选择 " + row.name}
+                    aria-label={`选择 ${row.name}`}
                     checked={checked.includes(row.id)}
                     onChange={(e) => toggle([row.id], e.target.checked)}
                   />
@@ -264,7 +264,12 @@ export function ShopTable({
                   </td>
                 ))}
                 <td className="pr-2">
-                  <Button variant="ghost" size="sm" onClick={() => edit(row)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => edit(row)}
+                  >
                     编辑
                   </Button>
                   <Button

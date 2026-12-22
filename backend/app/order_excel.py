@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from zipfile import ZipFile
@@ -18,6 +19,7 @@ HEADERS = (
     "汇率（人民币/原币）",
     "平台费（元）",
     "运费（元）",
+    "下单时间（北京时间，可空）",
 )
 
 
@@ -40,6 +42,7 @@ def template() -> bytes:
         "订单号和 SKU 使用文本格式，同单多行请重复相同币种、汇率及整单费用，只计算一次。",
         "单价按原币填写，汇率为 1 单位原币兑换人民币金额，最多 8 位小数。",
         "费用为人民币元，不填按零计算。请勿使用公式、宏或合并单元格。",
+        "下单时间格式 2026-01-01 10:30:00，留空使用导入时间。导入后均为待发货，不要导入已扣库存的订单。",
         "例：PO-001 | CUP-BL | 2 | 19.90 | CNY | 1 | 2.50 | 5.00",
     ):
         guide.append([note])
@@ -76,8 +79,11 @@ def read_orders(data: bytes) -> list[OrderInput]:
         try:
             sheet = book.worksheets[0]
             sheet.reset_dimensions()
-            rows = sheet.iter_rows(max_col=9)
-            if tuple(c.value for c in next(rows)) != (*HEADERS, None):
+            rows = sheet.iter_rows(max_col=10)
+            if tuple(c.value for c in next(rows)) not in (
+                (*HEADERS, None),
+                (*HEADERS[:-1], None, None),
+            ):
                 raise HTTPException(422, "表头不匹配，请使用订单模板")
             orders: dict[str, OrderInput] = {}
             for index, cells in enumerate(rows, 2):
@@ -88,17 +94,31 @@ def read_orders(data: bytes) -> list[OrderInput]:
                 try:
                     if (
                         any(c.data_type in {"f", "e"} for c in cells)
-                        or cells[8].value is not None
+                        or cells[9].value is not None
                     ):
                         raise ValueError
-                    number, code, qty, price, currency, rate, fee, shipping, _ = [
-                        c.value for c in cells
-                    ]
+                    (
+                        number,
+                        code,
+                        qty,
+                        price,
+                        currency,
+                        rate,
+                        fee,
+                        shipping,
+                        placed,
+                        _,
+                    ) = [c.value for c in cells]
                     if not isinstance(number, str) or not isinstance(code, str):
                         raise ValueError
+                    if placed is not None:
+                        placed = datetime.fromisoformat(str(placed))
+                        if placed.tzinfo is None:
+                            placed = placed.replace(tzinfo=timezone(timedelta(hours=8)))
                     item = OrderInput.model_validate(
                         {
                             "number": number,
+                            "ordered_at": placed,
                             "currency": str(currency).strip().upper(),
                             "rate_e8": fixed(rate, 100000000),
                             "fee_cents": fixed(0 if fee is None else fee, 100),
@@ -117,7 +137,7 @@ def read_orders(data: bytes) -> list[OrderInput]:
                 except (ValueError, InvalidOperation, TypeError) as exc:
                     raise HTTPException(
                         422,
-                        f"第 {index} 行格式错误，请检查文本订单号、SKU、数量、币种和金额，不能使用公式",
+                        f"第 {index} 行格式错误，请检查下单时间、文本订单号、SKU、数量、币种和金额，不能使用公式",
                     ) from exc
                 if item.number in orders:
                     prev = orders[item.number]

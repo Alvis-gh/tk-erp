@@ -57,10 +57,34 @@ def get_current_active_superuser(current_user: CurrentUser) -> User:
     return current_user
 
 
-def check_write_access(request: Request, current_user: CurrentUser) -> None:
+def check_write_access(
+    request: Request, current_user: CurrentUser, session: SessionDep
+) -> None:
     if (
         current_user.read_only
         and not current_user.is_superuser
         and request.method not in {"GET", "HEAD", "OPTIONS"}
     ):
         raise HTTPException(403, "当前账号为只读，不能修改业务数据")
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        route = request.scope["route"]
+        module = route.tags[0]
+        if module == "studio" and route.endpoint.__name__ in {
+            "add_image",
+            "remove_image",
+            "import_products",
+            "change_category",
+        }:
+            module = "products"
+        if not current_user.is_superuser and module in current_user.locked_modules:
+            raise HTTPException(403, "当前模块为只读")
+        # Commit the audit row together with the business transaction.
+        from app.models import Activity
+
+        session.add(
+            Activity(
+                actor=current_user.id,
+                method=request.method,
+                route=route.path,
+            )
+        )

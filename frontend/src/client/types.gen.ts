@@ -5,6 +5,32 @@ export type ClientOptions = {
 };
 
 /**
+ * Activity
+ */
+export type Activity = {
+    /**
+     * Id
+     */
+    id?: string;
+    /**
+     * Actor
+     */
+    actor: string;
+    /**
+     * Method
+     */
+    method: string;
+    /**
+     * Route
+     */
+    route: string;
+    /**
+     * Created At
+     */
+    created_at?: string;
+};
+
+/**
  * Body_login-login_access_token
  */
 export type Body_login_login_access_token = {
@@ -45,6 +71,134 @@ export type Body_orders_preview = {
 };
 
 /**
+ * DeskEntry
+ */
+export type DeskEntry = {
+    /**
+     * Id
+     */
+    id?: string;
+    /**
+     * Owner Id
+     */
+    owner_id: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Details
+     */
+    details: {
+        [key: string]: string;
+    };
+    /**
+     * Updated At
+     */
+    updated_at?: string;
+};
+
+/**
+ * Dispatch
+ */
+export type Dispatch = {
+    /**
+     * Items
+     */
+    items: Array<Shipment>;
+};
+
+/**
+ * EditBatch
+ */
+export type EditBatch = {
+    /**
+     * Ids
+     */
+    ids: Array<string>;
+    /**
+     * Category
+     */
+    category: string;
+};
+
+/**
+ * EntryInput
+ */
+export type EntryInput = {
+    /**
+     * Id
+     */
+    id?: string | null;
+    /**
+     * Kind
+     */
+    kind: 'source' | 'pricing' | 'listing' | 'creator' | 'sample' | 'campaign';
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Details
+     */
+    details: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * Expenses
+ */
+export type Expenses = {
+    /**
+     * Creator
+     */
+    creator?: number;
+    /**
+     * Ads
+     */
+    ads?: number;
+    /**
+     * Packaging
+     */
+    packaging?: number;
+    /**
+     * Inbound
+     */
+    inbound?: number;
+    /**
+     * Other
+     */
+    other?: number;
+};
+
+/**
+ * GalleryImage
+ */
+export type GalleryImage = {
+    /**
+     * Id
+     */
+    id?: string;
+    /**
+     * Product Id
+     */
+    product_id: string;
+    /**
+     * Data
+     */
+    data: string;
+    /**
+     * Created At
+     */
+    created_at?: string;
+};
+
+/**
  * HTTPValidationError
  */
 export type HTTPValidationError = {
@@ -82,10 +236,15 @@ export type NewPassword = {
  * OrderAction
  */
 export type OrderAction = {
+    expenses?: Expenses | null;
+    /**
+     * Payout
+     */
+    payout?: number | null;
     /**
      * Action
      */
-    action: 'cancel' | 'ship' | 'deliver' | 'refund' | 'return' | 'fees';
+    action: 'cancel' | 'ship' | 'deliver' | 'refund' | 'return' | 'fees' | 'correct' | 'followup';
     /**
      * Carrier
      */
@@ -139,6 +298,10 @@ export type OrderBatch = {
  */
 export type OrderInput = {
     /**
+     * Ordered At
+     */
+    ordered_at?: string | null;
+    /**
      * Number
      */
     number: string;
@@ -165,6 +328,16 @@ export type OrderInput = {
 };
 
 /**
+ * Picture
+ */
+export type Picture = {
+    /**
+     * Data
+     */
+    data: string;
+};
+
+/**
  * PrivateUserCreate
  */
 export type PrivateUserCreate = {
@@ -184,6 +357,16 @@ export type PrivateUserCreate = {
      * Is Verified
      */
     is_verified?: boolean;
+};
+
+/**
+ * ProductBatch
+ */
+export type ProductBatch = {
+    /**
+     * Products
+     */
+    products: Array<ProductInput>;
 };
 
 /**
@@ -246,6 +429,24 @@ export type ProductsPublic = {
      * Sku Count
      */
     sku_count: number;
+};
+
+/**
+ * Prompt
+ */
+export type Prompt = {
+    /**
+     * Language
+     */
+    language: '英语' | '泰语' | '越南语' | '马来语' | '印尼语' | '菲律宾语' | '简体中文';
+    /**
+     * Mode
+     */
+    mode: '生成标题' | '生成描述' | '翻译原文';
+    /**
+     * Text
+     */
+    text: string;
 };
 
 /**
@@ -455,6 +656,28 @@ export type SaleLine = {
  */
 export type SalePublic = {
     /**
+     * Expenses
+     */
+    expenses: {
+        [key: string]: number;
+    };
+    /**
+     * Payout
+     */
+    payout: number | null;
+    /**
+     * Expected Payout
+     */
+    expected_payout: number;
+    /**
+     * Shipped At
+     */
+    shipped_at: string | null;
+    /**
+     * Delivered At
+     */
+    delivered_at: string | null;
+    /**
      * Id
      */
     id: string;
@@ -612,6 +835,24 @@ export type SalesReport = {
         string,
         number
     ]>;
+};
+
+/**
+ * Shipment
+ */
+export type Shipment = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Carrier
+     */
+    carrier: string;
+    /**
+     * Tracking
+     */
+    tracking: string;
 };
 
 /**
@@ -985,6 +1226,18 @@ export type Token = {
  */
 export type Totals = {
     /**
+     * Extra
+     */
+    extra?: number;
+    /**
+     * Difference
+     */
+    difference?: number;
+    /**
+     * Settled
+     */
+    settled?: number;
+    /**
      * Name
      */
     name: string;
@@ -1049,6 +1302,10 @@ export type UserCreate = {
      */
     is_superuser?: boolean;
     /**
+     * Locked Modules
+     */
+    locked_modules?: Array<string>;
+    /**
      * Read Only
      */
     read_only?: boolean;
@@ -1078,6 +1335,10 @@ export type UserPublic = {
      * Is Superuser
      */
     is_superuser?: boolean;
+    /**
+     * Locked Modules
+     */
+    locked_modules?: Array<string>;
     /**
      * Read Only
      */
@@ -1130,6 +1391,10 @@ export type UserUpdate = {
      * Is Superuser
      */
     is_superuser?: boolean | null;
+    /**
+     * Locked Modules
+     */
+    locked_modules?: Array<string>;
     /**
      * Read Only
      */
@@ -1844,6 +2109,31 @@ export type ordersActResponses = {
 
 export type ordersActResponse = ordersActResponses[keyof ordersActResponses];
 
+export type ordersDispatchData = {
+    body: Dispatch;
+    path?: never;
+    query?: never;
+    url: '/api/v1/orders/dispatch';
+};
+
+export type ordersDispatchErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type ordersDispatchError = ordersDispatchErrors[keyof ordersDispatchErrors];
+
+export type ordersDispatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type ordersDispatchResponse = ordersDispatchResponses[keyof ordersDispatchResponses];
+
 export type ordersReportData = {
     body?: never;
     path?: never;
@@ -1881,6 +2171,300 @@ export type ordersReportResponses = {
 };
 
 export type ordersReportResponse = ordersReportResponses[keyof ordersReportResponses];
+
+export type studioEntriesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Kind
+         */
+        kind: 'source' | 'pricing' | 'listing' | 'creator' | 'sample' | 'campaign';
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Q
+         */
+        q?: string;
+    };
+    url: '/api/v1/studio/entries';
+};
+
+export type studioEntriesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type studioEntriesError = studioEntriesErrors[keyof studioEntriesErrors];
+
+export type studioEntriesResponses = {
+    /**
+     * Response Studio-Entries
+     *
+     * Successful Response
+     */
+    200: Array<DeskEntry>;
+};
+
+export type studioEntriesResponse = studioEntriesResponses[keyof studioEntriesResponses];
+
+export type studioWriteEntryData = {
+    body: EntryInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/studio/entries';
+};
+
+export type studioWriteEntryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type studioWriteEntryError = studioWriteEntryErrors[keyof studioWriteEntryErrors];
+
+export type studioWriteEntryResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeskEntry;
+};
+
+export type studioWriteEntryResponse = studioWriteEntryResponses[keyof studioWriteEntryResponses];
+
+export type studioRemoveEntryData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/studio/entries/{id}';
+};
+
+export type studioRemoveEntryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type studioRemoveEntryError = studioRemoveEntryErrors[keyof studioRemoveEntryErrors];
+
+export type studioRemoveEntryResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type studioRemoveEntryResponse = studioRemoveEntryResponses[keyof studioRemoveEntryResponses];
+
+export type studioImportProductsData = {
+    body: ProductBatch;
+    path?: never;
+    query?: never;
+    url: '/api/v1/studio/import';
+};
+
+export type studioImportProductsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type studioImportProductsError = studioImportProductsErrors[keyof studioImportProductsErrors];
+
+export type studioImportProductsResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type studioImportProductsResponse = studioImportProductsResponses[keyof studioImportProductsResponses];
+
+export type studioChangeCategoryData = {
+    body: EditBatch;
+    path?: never;
+    query?: never;
+    url: '/api/v1/studio/category';
+};
+
+export type studioChangeCategoryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type studioChangeCategoryError = studioChangeCategoryErrors[keyof studioChangeCategoryErrors];
+
+export type studioChangeCategoryResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type studioChangeCategoryResponse = studioChangeCategoryResponses[keyof studioChangeCategoryResponses];
+
+export type studioRemoveImageData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/studio/gallery/{id}';
+};
+
+export type studioRemoveImageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type studioRemoveImageError = studioRemoveImageErrors[keyof studioRemoveImageErrors];
+
+export type studioRemoveImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type studioRemoveImageResponse = studioRemoveImageResponses[keyof studioRemoveImageResponses];
+
+export type studioGalleryData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/studio/gallery/{id}';
+};
+
+export type studioGalleryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type studioGalleryError = studioGalleryErrors[keyof studioGalleryErrors];
+
+export type studioGalleryResponses = {
+    /**
+     * Response Studio-Gallery
+     *
+     * Successful Response
+     */
+    200: Array<GalleryImage>;
+};
+
+export type studioGalleryResponse = studioGalleryResponses[keyof studioGalleryResponses];
+
+export type studioAddImageData = {
+    body: Picture;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/studio/gallery/{id}';
+};
+
+export type studioAddImageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type studioAddImageError = studioAddImageErrors[keyof studioAddImageErrors];
+
+export type studioAddImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type studioAddImageResponse = studioAddImageResponses[keyof studioAddImageResponses];
+
+export type studioComposeData = {
+    body: Prompt;
+    path?: never;
+    query?: never;
+    url: '/api/v1/studio/compose';
+};
+
+export type studioComposeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type studioComposeError = studioComposeErrors[keyof studioComposeErrors];
+
+export type studioComposeResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type studioComposeResponse = studioComposeResponses[keyof studioComposeResponses];
+
+export type studioActivityData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+    };
+    url: '/api/v1/studio/activity';
+};
+
+export type studioActivityErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type studioActivityError = studioActivityErrors[keyof studioActivityErrors];
+
+export type studioActivityResponses = {
+    /**
+     * Response Studio-Activity
+     *
+     * Successful Response
+     */
+    200: Array<Activity>;
+};
+
+export type studioActivityResponse = studioActivityResponses[keyof studioActivityResponses];
 
 export type shopsReadShopsData = {
     body?: never;

@@ -8,6 +8,7 @@ import {
   Layers,
   Store,
 } from "lucide-react"
+import { Overview } from "@/components/Overview"
 import { Button } from "@/components/ui/button"
 import { useDirectoryContext } from "@/components/Workspace"
 export const Route = createFileRoute("/_layout/")({
@@ -78,6 +79,7 @@ function Dashboard() {
         </Button>
       ) : (
         <>
+          <Overview />
           <div className="grid grid-cols-3 gap-2 sm:gap-5">
             {metrics.map((m) => (
               <div
@@ -185,7 +187,7 @@ function Dashboard() {
                       <div className="h-2 rounded bg-muted">
                         <div
                           className="h-full bg-teal-500 rounded"
-                          style={{ width: (n * 100) / visible.length + "%" }}
+                          style={{ width: `${(n * 100) / visible.length}%` }}
                         />
                       </div>
                     </div>

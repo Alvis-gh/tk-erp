@@ -29,6 +29,8 @@ import useAuth from "@/hooks/useAuth"
 const pages = {
   "/": "工作台",
   "/shops": "店铺管理",
+  "/studio": "运营中心",
+  "/activity": "操作日志",
   "/orders": "销售订单",
   "/reports": "经营报表",
   "/products": "商品库",

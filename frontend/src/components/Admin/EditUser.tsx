@@ -41,6 +41,7 @@ const formSchema = z
       .optional()
       .or(z.literal("")),
     confirm_password: z.string().optional(),
+    locked_modules: z.array(z.string()),
     read_only: z.boolean().optional(),
     is_superuser: z.boolean().optional(),
     is_active: z.boolean().optional(),
@@ -70,6 +71,7 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
       email: user.email,
       full_name: user.full_name ?? undefined,
       is_superuser: user.is_superuser,
+      locked_modules: user.locked_modules ?? [],
       read_only: user.read_only ?? false,
       is_active: user.is_active,
     },
@@ -107,7 +109,10 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
         <Pencil />
         编辑成员
       </DropdownMenuItem>
-      <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto">
+      <DialogContent
+        style={{ maxHeight: "90dvh", overflowY: "auto" }}
+        className="sm:max-w-md max-h-[90dvh] overflow-y-auto"
+      >
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)}>
             <DialogHeader>
@@ -212,6 +217,38 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
                 )}
               />
 
+              <FormField
+                control={form.control}
+                name="locked_modules"
+                render={({ field }) => (
+                  <fieldset className="text-sm grid grid-cols-3 gap-2">
+                    <legend className="mb-2">限制写入模块（仅运营成员）</legend>
+                    {Object.entries({
+                      products: "商品",
+                      shops: "店铺",
+                      inventory: "库存",
+                      purchases: "采购",
+                      orders: "订单",
+                      studio: "运营中心",
+                    }).map(([k, label]) => (
+                      <label key={k}>
+                        <input
+                          type="checkbox"
+                          checked={field.value.includes(k)}
+                          onChange={(e) =>
+                            field.onChange(
+                              e.target.checked
+                                ? [...field.value, k]
+                                : field.value.filter((x) => x !== k),
+                            )
+                          }
+                        />{" "}
+                        {label}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="is_active"

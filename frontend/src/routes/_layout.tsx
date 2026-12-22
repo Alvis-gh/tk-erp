@@ -23,7 +23,19 @@ export const Route = createFileRoute("/_layout")({
 import { PageTabs, Workspace, WorkspaceTools } from "@/components/Workspace"
 
 function Layout() {
-  const { user } = useAuth()
+  const { user, userError, reloadUser } = useAuth()
+  if (!user)
+    return (
+      <main className="min-h-screen grid place-items-center text-sm">
+        {userError ? (
+          <button type="button" onClick={() => reloadUser()}>
+            账号信息加载失败，点击重试
+          </button>
+        ) : (
+          <p>正在加载工作区…</p>
+        )}
+      </main>
+    )
 
   return (
     <Workspace key={user?.id}>

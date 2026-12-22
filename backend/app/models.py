@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from pydantic import EmailStr, ValidationInfo, field_validator
-from sqlalchemy import BigInteger, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -16,6 +16,7 @@ class UserBase(SQLModel):
     email: EmailStr = Field(unique=True, index=True, max_length=255)
     is_active: bool = True
     is_superuser: bool = False
+    locked_modules: list[str] = Field(default_factory=list, sa_type=JSON)
     read_only: bool = False
     full_name: str | None = Field(default=None, max_length=255)
 
@@ -36,6 +37,7 @@ class UserUpdate(SQLModel):
     email: EmailStr | None = Field(default=None, max_length=255)
     is_active: bool | None = None
     is_superuser: bool | None = None
+    locked_modules: list[str] = Field(default_factory=list)
     read_only: bool | None = None
     full_name: str | None = Field(default=None, max_length=255)
     password: str | None = Field(default=None, min_length=8, max_length=128)
@@ -421,6 +423,17 @@ class SalesItem(SQLModel):
 
 
 class OrderInput(SQLModel):
+    ordered_at: datetime | None = None
+
+    @field_validator("ordered_at")
+    @classmethod
+    def valid_time(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (
+            value.tzinfo is None or value > get_datetime_utc() or value.year < 2000
+        ):
+            raise ValueError("下单时间应包含时区，且不能晚于当前时间")
+        return value
+
     number: str = Field(min_length=1, max_length=80)
     currency: Currency
     rate_e8: int = Field(ge=1, le=100000000000)
@@ -442,6 +455,9 @@ class OrderBatch(SQLModel):
 
 
 class Sale(SQLModel, table=True):
+    expenses: dict[str, int] = Field(default_factory=dict, sa_type=JSON)
+    payout: int | None = Field(default=None, sa_type=BigInteger)
+
     __table_args__ = (
         UniqueConstraint("shop_id", "number", name="uq_sale_shop_number"),
     )
@@ -493,8 +509,21 @@ class SaleEvent(SQLModel, table=True):
     created_at: datetime = Field(default_factory=get_datetime_utc)
 
 
+class Expenses(SQLModel):
+    creator: int = Field(default=0, ge=0, le=999999999)
+    ads: int = Field(default=0, ge=0, le=999999999)
+    packaging: int = Field(default=0, ge=0, le=999999999)
+    inbound: int = Field(default=0, ge=0, le=999999999)
+    other: int = Field(default=0, ge=0, le=999999999)
+
+
 class OrderAction(SQLModel):
-    action: Literal["cancel", "ship", "deliver", "refund", "return", "fees"]
+    expenses: Expenses | None = None
+    payout: int | None = Field(default=None, ge=-9000000000000000, le=9000000000000000)
+
+    action: Literal[
+        "cancel", "ship", "deliver", "refund", "return", "fees", "correct", "followup"
+    ]
     carrier: str = Field(default="", max_length=80)
     tracking: str = Field(default="", max_length=100)
     reason: str = Field(default="", max_length=200)
@@ -504,6 +533,12 @@ class OrderAction(SQLModel):
 
 
 class SalePublic(SQLModel):
+    expenses: dict[str, int]
+    payout: int | None
+    expected_payout: int
+    shipped_at: datetime | None
+    delivered_at: datetime | None
+
     id: uuid.UUID
     number: str
     shop_id: uuid.UUID
@@ -532,6 +567,10 @@ class SalesPage(SQLModel):
 
 
 class Totals(SQLModel):
+    extra: int = 0
+    difference: int = 0
+    settled: int = 0
+
     name: str
     orders: int = 0
     sales: int = 0
@@ -553,3 +592,29 @@ class SalesReport(SQLModel):
     aftersales: int
     units: int
     top_skus: list[tuple[str, int]]
+
+
+class DeskEntry(SQLModel, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    owner_id: uuid.UUID = Field(foreign_key="user.id", ondelete="CASCADE", index=True)
+    kind: str = Field(max_length=24, index=True)
+    title: str = Field(max_length=160)
+    details: dict[str, str] = Field(sa_type=JSON)
+    updated_at: datetime = Field(default_factory=get_datetime_utc, index=True)
+
+
+class GalleryImage(SQLModel, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    product_id: uuid.UUID = Field(
+        foreign_key="product.id", ondelete="CASCADE", index=True
+    )
+    data: str
+    created_at: datetime = Field(default_factory=get_datetime_utc)
+
+
+class Activity(SQLModel, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    actor: uuid.UUID = Field(index=True)
+    method: str
+    route: str
+    created_at: datetime = Field(default_factory=get_datetime_utc, index=True)

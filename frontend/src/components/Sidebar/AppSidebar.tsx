@@ -1,10 +1,12 @@
 import {
   ChartColumn,
   ClipboardList,
+  History,
   LayoutDashboard,
   Package,
   Settings2,
   ShoppingBag,
+  Sparkles,
   Store,
   Users,
   Warehouse,
@@ -26,6 +28,7 @@ const baseItems: Item[] = [
   { icon: LayoutDashboard, title: "工作台", path: "/" },
   { icon: Store, title: "店铺管理", path: "/shops" },
   { icon: ShoppingBag, title: "销售订单", path: "/orders" },
+  { icon: Sparkles, title: "运营中心", path: "/studio" },
   { icon: Package, title: "商品库", path: "/products" },
   { icon: ClipboardList, title: "采购管理", path: "/purchases" },
   { icon: Warehouse, title: "库存管理", path: "/inventory" },
@@ -36,6 +39,7 @@ export function AppSidebar() {
   const { user: currentUser } = useAuth()
 
   const items: Item[] = [
+    { icon: History, title: "操作日志", path: "/activity" },
     { icon: Settings2, title: "账号设置", path: "/settings" },
   ]
   if (currentUser?.is_superuser)

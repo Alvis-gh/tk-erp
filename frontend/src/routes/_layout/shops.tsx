@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { useLocked } from "@/hooks/useLocked"
 import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/shops")({
@@ -24,6 +25,7 @@ import { ShopTable } from "@/components/ShopTable"
 import { useDirectoryContext } from "@/components/Workspace"
 
 function Shops() {
+  const restricted = useLocked("shops")
   const { current, visible, result, select, user } = useDirectoryContext()
   const [editing, setEditing] = useState<ShopPublic | null | undefined>(
     undefined,
@@ -63,7 +65,7 @@ function Shops() {
             共 {result.isPending ? "—" : visible.length} 家店铺 · 仅管理本地档案
           </p>
         </div>
-        <Button onClick={() => setEditing(null)}>
+        <Button disabled={restricted} onClick={() => setEditing(null)}>
           <Plus />
           新增店铺
         </Button>
@@ -74,9 +76,9 @@ function Shops() {
         <Button onClick={() => result.refetch()}>加载失败，点击重试</Button>
       ) : (
         <ShopTable
-          key={user?.id + ":" + (current?.id ?? "all")}
+          key={`${user?.id}:${current?.id ?? "all"}`}
           edit={setEditing}
-          busy={change.isPending}
+          busy={restricted || change.isPending}
           remove={(row) => {
             if (confirm(`确认删除「${row.name}」的本地档案？此操作无法撤销。`))
               change.mutate({ remove: row.id })

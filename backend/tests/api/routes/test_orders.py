@@ -38,6 +38,8 @@ def test_excel(client: TestClient, superuser_token_headers: dict[str, str]) -> N
         result[0]["rate_e8"] == 712000000
         and result[0]["lines"][0]["price_cents"] == 312
     )
+    sheet["I2"] = sheet["I3"] = "2024-02-03 04:05:06"
+    assert preview().json()[0]["ordered_at"].startswith("2024-02-03T04:05:06")
     sheet["D2"] = "=1+1"
     assert preview().status_code == 422
     assert (
@@ -165,8 +167,38 @@ def test_sales(
     def ship(s: dict):
         return act(s, "ship", carrier="物流", tracking="A001")
 
-    assert ship(sale).is_success
+    shipment = {"id": sale["id"], "tracking": "A001", "carrier": "物流"}
+
+    def dispatch(items):
+        return client.post(orders + "dispatch", headers=a, json={"items": items})
+
+    assert dispatch([shipment, shipment]).status_code == 422
+    assert (
+        dispatch(
+            [shipment, {**shipment, "id": str(uuid4()), "tracking": "X"}]
+        ).status_code
+        == 409
+    )
+    assert stock() == (3, 2, 1)
+    assert dispatch([shipment]).is_success
+    fees = {"fee_cents": 100, "shipping_cents": 250}
+    row = act(
+        sale, "fees", **fees, expenses={"creator": 200, "ads": 300}, payout=6500
+    ).json()
+    assert row["expected_payout"] == 6800 and row["profit_cny"] == 3930
+    assert act(sale, "fees", **fees, expenses={}).json()["profit_cny"] == 4730
     assert ship(sale).status_code == 409
+    assert stock() == (1, 0, 1)
+    shipped = listing()[0]["shipped_at"]
+    corrected = act(sale, "correct", carrier="物流", tracking="B002").json()
+    assert (
+        client.get(
+            orders, headers=a, params={"status": "unsettled7", "shop_id": shop["id"]}
+        ).json()["count"]
+        == 1
+    )
+    assert corrected["tracking"] == "B002" and corrected["shipped_at"] == shipped
+    assert act(sale, "followup", reason="售后咨询").json()["status"] == "shipped"
     assert stock() == (1, 0, 1)
     assert act(sale, "deliver").is_success
     assert act(sale, "refund", reason="退款", refund_cents=1001).status_code == 422

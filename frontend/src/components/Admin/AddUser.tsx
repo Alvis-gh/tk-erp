@@ -40,6 +40,7 @@ const formSchema = z
       .min(1, { message: "请输入密码" })
       .min(8, { message: "密码至少需要 8 位" }),
     confirm_password: z.string().min(1, { message: "请再次输入密码" }),
+    locked_modules: z.array(z.string()),
     read_only: z.boolean(),
     is_superuser: z.boolean(),
     is_active: z.boolean(),
@@ -66,6 +67,7 @@ const AddUser = () => {
       password: "",
       confirm_password: "",
       is_superuser: false,
+      locked_modules: [],
       read_only: false,
       is_active: false,
     },
@@ -96,7 +98,10 @@ const AddUser = () => {
           新增成员
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto">
+      <DialogContent
+        style={{ maxHeight: "90dvh", overflowY: "auto" }}
+        className="sm:max-w-md max-h-[90dvh] overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>新增成员</DialogTitle>
           <DialogDescription>填写成员信息并设置登录密码。</DialogDescription>
@@ -215,6 +220,38 @@ const AddUser = () => {
                 )}
               />
 
+              <FormField
+                control={form.control}
+                name="locked_modules"
+                render={({ field }) => (
+                  <fieldset className="text-sm grid grid-cols-3 gap-2">
+                    <legend className="mb-2">限制写入模块（仅运营成员）</legend>
+                    {Object.entries({
+                      products: "商品",
+                      shops: "店铺",
+                      inventory: "库存",
+                      purchases: "采购",
+                      orders: "订单",
+                      studio: "运营中心",
+                    }).map(([k, label]) => (
+                      <label key={k}>
+                        <input
+                          type="checkbox"
+                          checked={field.value.includes(k)}
+                          onChange={(e) =>
+                            field.onChange(
+                              e.target.checked
+                                ? [...field.value, k]
+                                : field.value.filter((x) => x !== k),
+                            )
+                          }
+                        />{" "}
+                        {label}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="is_active"

@@ -20,7 +20,11 @@ const useAuth = () => {
   const queryClient = useQueryClient()
   const { showErrorToast } = useCustomToast()
 
-  const { data: user } = useQuery<UserPublic | null, Error>({
+  const {
+    data: user,
+    isError: userError,
+    refetch: reloadUser,
+  } = useQuery<UserPublic | null, Error>({
     queryKey: ["currentUser"],
     queryFn: async () => (await UsersService.readUserMe()).data,
     enabled: isLoggedIn(),
@@ -63,6 +67,8 @@ const useAuth = () => {
     signUpMutation,
     loginMutation,
     logout,
+    userError,
+    reloadUser,
     user,
   }
 }

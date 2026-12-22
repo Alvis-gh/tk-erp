@@ -6,7 +6,8 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import col, func, or_, select
+from sqlalchemy.orm import noload
+from sqlmodel import Field, SQLModel, col, func, or_, select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.models import (
@@ -53,15 +54,23 @@ def summary(s: Sale) -> SalePublic:
     )
     if s.status == "cancelled":
         cost = revenue = 0
+    expected = revenue - s.fee_cents - s.expenses.get("creator", 0)
+    delta = s.payout - expected if s.payout is not None else 0
     return SalePublic.model_validate(
         s,
         update={
             "amount_cents": amount,
+            "expected_payout": expected,
             "revenue_cny": revenue,
             "cost_cny": cost,
             "profit_cny": 0
             if s.status == "cancelled"
-            else revenue - cost - s.fee_cents - s.shipping_cents,
+            else revenue
+            - cost
+            - s.fee_cents
+            - s.shipping_cents
+            - sum(s.expenses.values())
+            + delta,
         },
     )
 
@@ -120,7 +129,8 @@ def create_orders(
             shop_id=shop.id,
             warehouse_id=body.warehouse_id,
             mode=body.mode,
-            **o.model_dump(exclude={"lines"}),
+            created_at=o.ordered_at or get_datetime_utc(),
+            **o.model_dump(exclude={"lines", "ordered_at"}),
         )
         used = set()
         for item in o.lines:
@@ -196,6 +206,17 @@ def list_orders(
     query = scope(current_user, shop_id)
     if status == "simulation":
         query = query.where(Sale.mode == "simulation")
+    elif status in {"unsettled", "unsettled7", "unsettled30"}:
+        query = query.where(
+            Sale.mode != "simulation",
+            col(Sale.status).not_in(["pending", "cancelled"]),
+            col(Sale.payout).is_(None),
+        )
+        if status != "unsettled":
+            first = datetime.now(LOCAL).date() - timedelta(days=int(status[9:]) - 1)
+            query = query.where(
+                Sale.created_at >= datetime.combine(first, time.min, LOCAL)
+            )
     elif status == "aftersales":
         query = query.where(col(Sale.status).in_(["returned", "refunded"]))
     elif status:
@@ -225,6 +246,15 @@ def list_orders(
 def act(
     session: SessionDep, current_user: CurrentUser, id: uuid.UUID, body: OrderAction
 ) -> SalePublic:
+    sale = apply_action(session, current_user, id, body)
+    session.commit()
+    session.refresh(sale)
+    return summary(sale)
+
+
+def apply_action(
+    session: SessionDep, current_user: CurrentUser, id: uuid.UUID, body: OrderAction
+) -> Sale:
     sale = session.exec(
         scope(current_user, None).where(Sale.id == id).with_for_update(of=Sale)
     ).first()
@@ -238,10 +268,13 @@ def act(
         "refunded": {"return", "fees"},
         "returned": {"fees"},
     }
+    allowed["shipped"].add("correct")
+    for state in ("shipped", "delivered", "refunded", "returned"):
+        allowed[state].add("followup")
     if action not in allowed.get(sale.status, set()):
         raise HTTPException(409, "订单状态已变化或不允许该操作")
     note = body.reason.strip()
-    if action in {"refund", "return", "cancel"} and not note:
+    if action in {"refund", "return", "cancel", "followup"} and not note:
         raise HTTPException(422, "请填写原因")
     if action in {"ship", "cancel", "return"} and sale.mode != "simulation":
         ids = [line.variant_id for line in sale.lines]
@@ -264,14 +297,17 @@ def act(
                         notes=sale.number,
                     )
                 )
-    if action == "ship":
+    if action in {"ship", "correct"}:
         if not body.carrier.strip() or not body.tracking.strip():
             raise HTTPException(422, "请填写物流商和运单号")
         sale.carrier = body.carrier.strip()
         sale.tracking = body.tracking.strip()
         sale.status = "shipped"
-        sale.shipped_at = get_datetime_utc()
+        if action == "ship":
+            sale.shipped_at = get_datetime_utc()
         note = f"{sale.carrier} · {sale.tracking}"
+    elif action == "followup":
+        note = body.reason.strip()
     elif action == "deliver":
         sale.status = "delivered"
         sale.delivered_at = get_datetime_utc()
@@ -281,6 +317,12 @@ def act(
         if body.fee_cents is None or body.shipping_cents is None:
             raise HTTPException(422, "请填写运费和平台费")
         note = f"平台费 {sale.fee_cents} → {body.fee_cents} 分，运费 {sale.shipping_cents} → {body.shipping_cents} 分"
+        if body.expenses is not None:
+            if body.payout is not None and sale.status == "pending":
+                raise HTTPException(422, "发货后才能核对回款")
+            sale.expenses = body.expenses.model_dump()
+            sale.payout = body.payout
+            note += f" · 附加费 {sum(sale.expenses.values())} 分 · 回款 {sale.payout if sale.payout is not None else '待核'}"
         sale.fee_cents = body.fee_cents
         sale.shipping_cents = body.shipping_cents
     else:
@@ -292,11 +334,50 @@ def act(
         else:
             sale.refund_cents = body.refund_cents
             note = f"{sale.currency} {body.refund_cents // 100}.{body.refund_cents % 100:02d} · {note}"
+        sale.payout = None
         sale.status = "returned" if action == "return" else "refunded"
     event(session, sale, current_user, action, note)
+    session.flush()
+    return sale
+
+
+class Shipment(SQLModel):
+    id: uuid.UUID
+    carrier: str = Field(min_length=1, max_length=80)
+    tracking: str = Field(min_length=1, max_length=100)
+
+
+class Dispatch(SQLModel):
+    items: list[Shipment] = Field(min_length=1, max_length=50)
+
+
+@router.post("/dispatch")
+def dispatch(session: SessionDep, current_user: CurrentUser, body: Dispatch) -> Message:
+    ids = [x.id for x in body.items]
+    if len(set(ids)) != len(ids) or len(
+        {(x.carrier.strip(), x.tracking.strip()) for x in body.items}
+    ) != len(ids):
+        raise HTTPException(422, "批次内订单或物流单号重复")
+    sales = session.exec(
+        scope(current_user, None)
+        .where(col(Sale.id).in_(ids))
+        .order_by(col(Sale.id))
+        .with_for_update(of=Sale)
+    ).all()
+    if len(sales) != len(ids) or any(
+        s.mode == "simulation" or s.status != "pending" for s in sales
+    ):
+        raise HTTPException(409, "仅可选择有权限的正式待发货单")
+    lock_variants(session, list({line.variant_id for s in sales for line in s.lines}))
+    for item in body.items:
+        apply_action(
+            session,
+            current_user,
+            item.id,
+            OrderAction(action="ship", carrier=item.carrier, tracking=item.tracking),
+        )
     session.commit()
-    session.refresh(sale)
-    return summary(sale)
+    return Message(message=f"已发货 {len(ids)} 单")
 
 
 @router.get("/report")
@@ -307,7 +388,7 @@ def report(
     end: date,
     shop_id: uuid.UUID | None = None,
 ) -> SalesReport:
-    if end < start or (end - start).days > 365:
+    if end.year >= 9999 or start.year < 2000 or end < start or (end - start).days > 365:
         raise HTTPException(422, "请选择不超过 366 天的有效日期范围")
     query = scope(current_user, shop_id).where(
         Sale.mode != "simulation",
@@ -329,7 +410,7 @@ def report(
     currencies: dict[str, Totals] = {}
     statuses: Counter[str] = Counter()
     skus: Counter[str] = Counter()
-    for sale in session.exec(query).yield_per(250):
+    for sale in session.exec(query.options(noload(Sale.events))).yield_per(250):
         statuses[sale.status] += 1
         if sale.status == "pending":
             continue
@@ -347,6 +428,10 @@ def report(
             bucket.cost += row.cost_cny
             bucket.fees += sale.fee_cents
             bucket.shipping += sale.shipping_cents
+            bucket.extra += sum(sale.expenses.values())
+            if sale.payout is not None:
+                bucket.settled += 1
+                bucket.difference += sale.payout - row.expected_payout
             bucket.profit += row.profit_cny
         if sale.status != "returned":
             for line in sale.lines:

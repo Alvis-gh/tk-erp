@@ -15,6 +15,7 @@ import { Route as RecoverPasswordRouteImport } from './routes/recover-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
+import { Route as LayoutActivityRouteImport } from './routes/_layout/activity'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 import { Route as LayoutInventoryRouteImport } from './routes/_layout/inventory'
 import { Route as LayoutOrdersRouteImport } from './routes/_layout/orders'
@@ -23,6 +24,7 @@ import { Route as LayoutPurchasesRouteImport } from './routes/_layout/purchases'
 import { Route as LayoutReportsRouteImport } from './routes/_layout/reports'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
 import { Route as LayoutShopsRouteImport } from './routes/_layout/shops'
+import { Route as LayoutStudioRouteImport } from './routes/_layout/studio'
 
 const LayoutRoute = LayoutRouteImport.update({
   id: '/_layout',
@@ -51,6 +53,11 @@ const SignupRoute = SignupRouteImport.update({
 const LayoutIndexRoute = LayoutIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutActivityRoute = LayoutActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutAdminRoute = LayoutAdminRouteImport.update({
@@ -93,6 +100,11 @@ const LayoutShopsRoute = LayoutShopsRouteImport.update({
   path: '/shops',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutStudioRoute = LayoutStudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => LayoutRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
@@ -100,6 +112,7 @@ export interface FileRoutesByFullPath {
   '/recover-password': typeof RecoverPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/activity': typeof LayoutActivityRoute
   '/admin': typeof LayoutAdminRoute
   '/inventory': typeof LayoutInventoryRoute
   '/orders': typeof LayoutOrdersRoute
@@ -108,12 +121,14 @@ export interface FileRoutesByFullPath {
   '/reports': typeof LayoutReportsRoute
   '/settings': typeof LayoutSettingsRoute
   '/shops': typeof LayoutShopsRoute
+  '/studio': typeof LayoutStudioRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/recover-password': typeof RecoverPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/activity': typeof LayoutActivityRoute
   '/admin': typeof LayoutAdminRoute
   '/inventory': typeof LayoutInventoryRoute
   '/orders': typeof LayoutOrdersRoute
@@ -122,6 +137,7 @@ export interface FileRoutesByTo {
   '/reports': typeof LayoutReportsRoute
   '/settings': typeof LayoutSettingsRoute
   '/shops': typeof LayoutShopsRoute
+  '/studio': typeof LayoutStudioRoute
   '/': typeof LayoutIndexRoute
 }
 export interface FileRoutesById {
@@ -131,6 +147,7 @@ export interface FileRoutesById {
   '/recover-password': typeof RecoverPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/_layout/activity': typeof LayoutActivityRoute
   '/_layout/admin': typeof LayoutAdminRoute
   '/_layout/inventory': typeof LayoutInventoryRoute
   '/_layout/orders': typeof LayoutOrdersRoute
@@ -139,6 +156,7 @@ export interface FileRoutesById {
   '/_layout/reports': typeof LayoutReportsRoute
   '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/shops': typeof LayoutShopsRoute
+  '/_layout/studio': typeof LayoutStudioRoute
   '/_layout/': typeof LayoutIndexRoute
 }
 export interface FileRouteTypes {
@@ -149,6 +167,7 @@ export interface FileRouteTypes {
     | '/recover-password'
     | '/reset-password'
     | '/signup'
+    | '/activity'
     | '/admin'
     | '/inventory'
     | '/orders'
@@ -157,12 +176,14 @@ export interface FileRouteTypes {
     | '/reports'
     | '/settings'
     | '/shops'
+    | '/studio'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
     | '/recover-password'
     | '/reset-password'
     | '/signup'
+    | '/activity'
     | '/admin'
     | '/inventory'
     | '/orders'
@@ -171,6 +192,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/settings'
     | '/shops'
+    | '/studio'
     | '/'
   id:
     | '__root__'
@@ -179,6 +201,7 @@ export interface FileRouteTypes {
     | '/recover-password'
     | '/reset-password'
     | '/signup'
+    | '/_layout/activity'
     | '/_layout/admin'
     | '/_layout/inventory'
     | '/_layout/orders'
@@ -187,6 +210,7 @@ export interface FileRouteTypes {
     | '/_layout/reports'
     | '/_layout/settings'
     | '/_layout/shops'
+    | '/_layout/studio'
     | '/_layout/'
   fileRoutesById: FileRoutesById
 }
@@ -240,6 +264,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof LayoutIndexRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/activity': {
+      id: '/_layout/activity'
+      path: '/activity'
+      fullPath: '/activity'
+      preLoaderRoute: typeof LayoutActivityRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/admin': {
@@ -298,10 +329,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutShopsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/studio': {
+      id: '/_layout/studio'
+      path: '/studio'
+      fullPath: '/studio'
+      preLoaderRoute: typeof LayoutStudioRouteImport
+      parentRoute: typeof LayoutRoute
+    }
   }
 }
 
 interface LayoutRouteChildren {
+  LayoutActivityRoute: typeof LayoutActivityRoute
   LayoutAdminRoute: typeof LayoutAdminRoute
   LayoutInventoryRoute: typeof LayoutInventoryRoute
   LayoutOrdersRoute: typeof LayoutOrdersRoute
@@ -310,10 +349,12 @@ interface LayoutRouteChildren {
   LayoutReportsRoute: typeof LayoutReportsRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
   LayoutShopsRoute: typeof LayoutShopsRoute
+  LayoutStudioRoute: typeof LayoutStudioRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
+  LayoutActivityRoute: LayoutActivityRoute,
   LayoutAdminRoute: LayoutAdminRoute,
   LayoutInventoryRoute: LayoutInventoryRoute,
   LayoutOrdersRoute: LayoutOrdersRoute,
@@ -322,6 +363,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutReportsRoute: LayoutReportsRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
   LayoutShopsRoute: LayoutShopsRoute,
+  LayoutStudioRoute: LayoutStudioRoute,
   LayoutIndexRoute: LayoutIndexRoute,
 }
 
