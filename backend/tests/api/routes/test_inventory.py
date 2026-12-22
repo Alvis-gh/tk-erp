@@ -56,6 +56,14 @@ def test_warehouse_ledger(
         rows = client.get(f"{base}/{w}/stock", headers=admin).json()
         return next(v for v in rows if v["id"] == sku)
 
+    location = f"{base}/{source}/location/{sku}"
+    slot = {"zone": "A", "rack": "02", "bin_code": "16"}
+    assert client.put(location, headers=member, json=slot).status_code == 404
+    assert client.put(location, headers=admin, json={"rack": "02"}).status_code == 422
+    assert client.put(location, headers=admin, json=slot).is_success
+    assert stock(source)["bin_code"] == "16"
+    assert stock(dest)["bin_code"] == ""
+
     def move(kind: str, quantity: int, expected: int, **extra: object) -> int:
         data = {
             "kind": kind,

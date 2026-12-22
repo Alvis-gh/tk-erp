@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Location, WarehouseTools } from "@/components/WarehouseTools"
 import useAuth from "@/hooks/useAuth"
 import { useLocked } from "@/hooks/useLocked"
 import { useWarehouses, warehouseSelect } from "@/hooks/useWarehouses"
@@ -102,9 +103,14 @@ function Inventory() {
   const filtered = rows.filter(
     (r) =>
       (!onlyLow || low(r)) &&
-      [r.code, r.name, r.spec].some((v) =>
-        v.toLowerCase().includes(q.trim().toLowerCase()),
-      ),
+      [
+        r.code,
+        r.name,
+        r.spec,
+        r.zone ?? "",
+        r.rack ?? "",
+        r.bin_code ?? "",
+      ].some((v) => v.toLowerCase().includes(q.trim().toLowerCase())),
   )
   const change = useMutation({
     mutationFn: async (a: Change) => {
@@ -250,6 +256,16 @@ function Inventory() {
           )}
         </div>
       </header>
+      {!ledger && site && (
+        <WarehouseTools
+          key={warehouse_id}
+          warehouse={site.name}
+          rows={rows}
+          filtered={filtered}
+          locked={restricted || change.isPending}
+          scan={(row, kind) => setEdit({ row, kind, reference: reference() })}
+        />
+      )}
       <div className="grid sm:grid-cols-3 gap-3">
         {metrics.map((m) => (
           <div
@@ -399,6 +415,17 @@ function Inventory() {
                   <span className="font-mono text-sm text-muted-foreground">
                     {r.code}
                   </span>
+                  <Location
+                    key={JSON.stringify([
+                      warehouse_id,
+                      r.zone,
+                      r.rack,
+                      r.bin_code,
+                    ])}
+                    site={warehouse_id}
+                    row={r}
+                    locked={restricted}
+                  />
                   {user?.is_superuser && (
                     <span className="ml-2 text-xs text-muted-foreground">
                       {r.owner_name}

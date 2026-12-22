@@ -585,6 +585,24 @@ export type OrderInput = {
 };
 
 /**
+ * PickLocation
+ */
+export type PickLocation = {
+    /**
+     * Zone
+     */
+    zone?: string;
+    /**
+     * Rack
+     */
+    rack?: string;
+    /**
+     * Bin Code
+     */
+    bin_code?: string;
+};
+
+/**
  * Picture
  */
 export type Picture = {
@@ -1470,6 +1488,22 @@ export type StockHistoryPage = {
  * StockRow
  */
 export type StockRow = {
+    /**
+     * Zone
+     */
+    zone?: string;
+    /**
+     * Rack
+     */
+    rack?: string;
+    /**
+     * Bin Code
+     */
+    bin_code?: string;
+    /**
+     * Sold 30D
+     */
+    sold_30d?: number;
     /**
      * Incoming
      */
@@ -3835,6 +3869,40 @@ export type inventoryBalancesResponses = {
 };
 
 export type inventoryBalancesResponse = inventoryBalancesResponses[keyof inventoryBalancesResponses];
+
+export type inventorySetLocationData = {
+    body: PickLocation;
+    path: {
+        /**
+         * Warehouse Id
+         */
+        warehouse_id: string;
+        /**
+         * Variant Id
+         */
+        variant_id: string;
+    };
+    query?: never;
+    url: '/api/v1/inventory/{warehouse_id}/location/{variant_id}';
+};
+
+export type inventorySetLocationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type inventorySetLocationError = inventorySetLocationErrors[keyof inventorySetLocationErrors];
+
+export type inventorySetLocationResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type inventorySetLocationResponse = inventorySetLocationResponses[keyof inventorySetLocationResponses];
 
 export type inventorySetMinimumData = {
     body?: never;

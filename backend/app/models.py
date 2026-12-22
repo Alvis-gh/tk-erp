@@ -385,7 +385,13 @@ class StockEntry(SQLModel, table=True):
     created_at: datetime = Field(default_factory=get_datetime_utc)
 
 
-class SafetyLevel(SQLModel, table=True):
+class PickLocation(SQLModel):
+    zone: str = Field(default="", max_length=32)
+    rack: str = Field(default="", max_length=32)
+    bin_code: str = Field(default="", max_length=32)
+
+
+class SafetyLevel(PickLocation, table=True):
     warehouse_id: uuid.UUID = Field(foreign_key="warehouse.id", primary_key=True)
     variant_id: uuid.UUID = Field(
         foreign_key="variant.id", ondelete="CASCADE", primary_key=True
@@ -404,7 +410,8 @@ class StockAction(SQLModel):
     notes: str = Field(default="", max_length=300)
 
 
-class StockRow(SQLModel):
+class StockRow(PickLocation):
+    sold_30d: int = 0
     incoming: int = 0
     unassigned: int = 0
     reserved: int

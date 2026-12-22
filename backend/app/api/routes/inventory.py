@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -8,10 +9,13 @@ from sqlmodel import col, func, or_, select
 from app.api.deps import CurrentUser, SessionDep, get_current_active_superuser
 from app.models import (
     Message,
+    PickLocation,
     Product,
     Purchase,
     PurchaseLine,
     SafetyLevel,
+    Sale,
+    SaleLine,
     StockAction,
     StockEntry,
     StockHistory,
@@ -81,16 +85,29 @@ def balances(
     )
     if not current_user.is_superuser:
         query = query.where(Variant.owner_id == current_user.id)
-    levels = select(SafetyLevel.variant_id, SafetyLevel.minimum).where(
-        SafetyLevel.warehouse_id == warehouse_id
-    )
+    levels = select(SafetyLevel).where(SafetyLevel.warehouse_id == warehouse_id)
     if not current_user.is_superuser:
         levels = levels.join(
             Variant, col(Variant.id) == col(SafetyLevel.variant_id)
         ).where(Variant.owner_id == current_user.id)
-    minima = dict(session.exec(levels).all())
+    locations = {r.variant_id: r for r in session.exec(levels)}
     rows = session.exec(query).all()
     ids = [v.id for v, _, _ in rows]
+    cutoff = get_datetime_utc() - timedelta(days=30)
+    sold = dict(
+        session.exec(
+            select(SaleLine.variant_id, func.sum(SaleLine.quantity))
+            .join(Sale, col(Sale.id) == col(SaleLine.sale_id))
+            .where(
+                Sale.warehouse_id == warehouse_id,
+                col(SaleLine.variant_id).in_(ids),
+                Sale.mode != "simulation",
+                Sale.status != "returned",
+                col(Sale.shipped_at) >= cutoff,
+            )
+            .group_by(col(SaleLine.variant_id))
+        ).all()
+    )
     physical, held = quantities(session, warehouse_id, ids)
     outstanding = col(PurchaseLine.quantity) - col(PurchaseLine.received)
     transit = session.exec(
@@ -122,11 +139,38 @@ def balances(
             quantity=physical.get(v.id, 0),
             reserved=held.get(v.id, 0),
             available=physical.get(v.id, 0) - held.get(v.id, 0),
-            minimum=minima.get(v.id, 0),
+            minimum=locations[v.id].minimum if v.id in locations else 0,
+            zone=locations[v.id].zone if v.id in locations else "",
+            rack=locations[v.id].rack if v.id in locations else "",
+            bin_code=locations[v.id].bin_code if v.id in locations else "",
+            sold_30d=int(sold.get(v.id, 0)),
             cost_cents=v.cost_cents,
         )
         for v, name, owner in rows
     ]
+
+
+@router.put("/{warehouse_id}/location/{variant_id}")
+def set_location(
+    session: SessionDep,
+    current_user: CurrentUser,
+    warehouse_id: uuid.UUID,
+    variant_id: uuid.UUID,
+    body: PickLocation,
+) -> Message:
+    warehouse(session, warehouse_id)
+    lock_sku(session, current_user, variant_id)
+    level = session.get(SafetyLevel, (warehouse_id, variant_id)) or SafetyLevel(
+        warehouse_id=warehouse_id, variant_id=variant_id, minimum=0
+    )
+    level.zone = body.zone.strip()
+    level.rack = body.rack.strip()
+    level.bin_code = body.bin_code.strip()
+    if (level.rack and not level.zone) or (level.bin_code and not level.rack):
+        raise HTTPException(422, "请按分区、货架、库位顺序填写")
+    session.add(level)
+    session.commit()
+    return Message(message="已保存拣货位")
 
 
 @router.put("/{warehouse_id}/minimum/{variant_id}")

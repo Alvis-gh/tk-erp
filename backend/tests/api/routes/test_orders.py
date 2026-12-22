@@ -85,6 +85,13 @@ def test_sales(
     }
     create("/inventory/movements", movement)
 
+    def sold():
+        return next(
+            r["sold_30d"]
+            for r in client.get(f"{inventory}/{warehouse}/stock", headers=a).json()
+            if r["id"] == sku
+        )
+
     def stock():
         r = next(
             r
@@ -181,6 +188,7 @@ def test_sales(
     )
     assert stock() == (3, 2, 1)
     assert dispatch([shipment]).is_success
+    assert sold() == 2
     fees = {"fee_cents": 100, "shipping_cents": 250}
     row = act(
         sale, "fees", **fees, expenses={"creator": 200, "ads": 300}, payout=6500
@@ -215,7 +223,9 @@ def test_sales(
         json={**body, "mode": "simulation", "orders": [{**order, "number": "sim"}]},
     ).is_success
     simulation = listing()[0]
+    assert sold() == 0
     assert ship(simulation).is_success
+    assert sold() == 0
     assert stock() == (3, 0, 3)
     assert act(simulation, "deliver").is_success
     assert act(simulation, "refund", reason="模拟退款", refund_cents=1000).is_success
