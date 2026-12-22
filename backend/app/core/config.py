@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     FASTAPI_ENV: Literal["development"] | None = None
 
     PROJECT_NAME: str
+    TK_FX_ENABLED: bool = True
     SENTRY_DSN: HttpUrl | None = None
     DATABASE_URL: PostgresDsn
 

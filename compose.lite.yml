@@ -23,6 +23,7 @@ services:
         condition: service_healthy
     environment:
       PROJECT_NAME: TK-ERP
+      TK_FX_ENABLED: ${TK_FX_ENABLED:-true}
       TK_AI_ENDPOINT: ${TK_AI_ENDPOINT:-}
       TK_AI_MODEL: ${TK_AI_MODEL:-}
       TK_AI_KEY: ${TK_AI_KEY:-}

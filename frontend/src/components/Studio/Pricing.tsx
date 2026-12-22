@@ -1,3 +1,4 @@
+import { displayRate, Source, useRates } from "@/components/Fx"
 import { Input } from "@/components/ui/input"
 export type Fields = Record<string, string>
 export const markets = {
@@ -27,6 +28,7 @@ export function Pricing({
   data: Fields
   patch: (key: string, value: string) => void
 }) {
+  const fx = useRates()
   const { valid, price, floor, profit } = quote(data)
   return (
     <section className="space-y-3 text-sm">
@@ -52,10 +54,27 @@ export function Pricing({
       </div>
       <p className="text-muted-foreground">
         模板按每 1
-        单位外币兑换的人民币数换算。输入目标市场汇率即可比较标价，向上取整至当地最小计价单位。
+        单位外币兑换的人民币数换算。留空自动跟随最新汇率，手动输入后固定。缓冲仅影响外币定价。
       </p>
+      <Source data={fx.data} loading={fx.isPending} error={fx.isError} />
+      <label htmlFor="buffer" className="flex gap-3 items-center">
+        汇率缓冲（0–5%）
+        <Input
+          id="buffer"
+          className="w-24"
+          type="number"
+          min="0"
+          max="5"
+          step=".01"
+          placeholder="0"
+          value={data.buffer ?? ""}
+          onChange={(e) => patch("buffer", e.target.value)}
+        />
+      </label>
       {Object.entries(markets).map(([code, label]) => {
-        const rate = Number(data[code])
+        const auto = displayRate(fx.data?.history[0]?.rates[code])
+        const rate =
+          Number(data[code] || auto) * (1 - Number(data.buffer || 0) / 100)
         const unit = ["VND", "IDR"].includes(code) ? 1 : 100
         const local = (n: number) =>
           valid && rate > 0
@@ -71,16 +90,31 @@ export function Pricing({
             <label htmlFor={code}>
               {label} · {code}
             </label>
-            <Input
-              id={code}
-              type="number"
-              step=".00000001"
-              min=".00000001"
-              max="1000"
-              value={data[code] ?? ""}
-              placeholder="汇率"
-              onChange={(e) => patch(code, e.target.value)}
-            />
+            <div>
+              <Input
+                id={code}
+                type="number"
+                step=".00000001"
+                min=".00000001"
+                max="1000"
+                value={data[code] ?? ""}
+                placeholder={auto || "汇率"}
+                onChange={(e) => patch(code, e.target.value)}
+              />
+              {data[code] ? (
+                <button
+                  type="button"
+                  className="text-xs text-primary underline"
+                  onClick={() => patch(code, "")}
+                >
+                  恢复自动
+                </button>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  {auto ? "自动" : "待填写"}
+                </span>
+              )}
+            </div>
             <div className="text-right break-all">
               <strong>{local(price)}</strong>
               <p className="text-xs text-muted-foreground">

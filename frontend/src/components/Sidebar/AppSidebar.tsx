@@ -1,6 +1,7 @@
 import {
   ChartColumn,
   ClipboardList,
+  Coins,
   History,
   LayoutDashboard,
   Package,
@@ -32,6 +33,7 @@ const baseItems: Item[] = [
   { icon: Package, title: "商品库", path: "/products" },
   { icon: ClipboardList, title: "采购管理", path: "/purchases" },
   { icon: Warehouse, title: "库存管理", path: "/inventory" },
+  { icon: Coins, title: "汇率中心", path: "/fx" },
   { icon: ChartColumn, title: "经营报表", path: "/reports" },
 ]
 

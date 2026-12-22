@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps import check_write_access
 from app.api.routes import (
+    fx,
     inventory,
     login,
     orders,
@@ -19,6 +20,7 @@ api_router = APIRouter()
 api_router.include_router(login.router)
 api_router.include_router(users.router)
 api_router.include_router(utils.router)
+api_router.include_router(fx.router)
 business = APIRouter(dependencies=[Depends(check_write_access)])
 business.include_router(orders.router)
 business.include_router(studio.router)

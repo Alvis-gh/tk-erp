@@ -42,8 +42,10 @@ def db() -> Generator[Session]:
 
 @pytest.fixture(scope="module")
 def client() -> Generator[TestClient]:
-    with TestClient(app) as c:
-        yield c
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(settings, "TK_FX_ENABLED", False)
+        with TestClient(app) as c:
+            yield c
 
 
 @pytest.fixture(scope="module")

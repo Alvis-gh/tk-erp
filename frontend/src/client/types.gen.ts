@@ -177,6 +177,56 @@ export type Expenses = {
 };
 
 /**
+ * FxDay
+ */
+export type FxDay = {
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Published
+     */
+    published: number;
+    /**
+     * Next Update
+     */
+    next_update: number;
+    /**
+     * Rates
+     */
+    rates: {
+        [key: string]: number;
+    };
+};
+
+/**
+ * FxSync
+ */
+export type FxSync = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Attempted
+     */
+    attempted?: number;
+    /**
+     * Success
+     */
+    success?: number;
+    /**
+     * Retry At
+     */
+    retry_at?: number;
+    /**
+     * Failed
+     */
+    failed?: boolean;
+};
+
+/**
  * GalleryImage
  */
 export type GalleryImage = {
@@ -581,6 +631,25 @@ export type PurchasePublic = {
      * Lines
      */
     lines: Array<PurchaseLine>;
+};
+
+/**
+ * Rates
+ */
+export type Rates = {
+    /**
+     * History
+     */
+    history: Array<FxDay>;
+    sync: FxSync;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Stale
+     */
+    stale: boolean;
 };
 
 /**
@@ -1970,6 +2039,52 @@ export type utilsHealthCheckResponses = {
 };
 
 export type utilsHealthCheckResponse = utilsHealthCheckResponses[keyof utilsHealthCheckResponses];
+
+export type fxRatesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Day
+         */
+        day?: string | null;
+    };
+    url: '/api/v1/fx/';
+};
+
+export type fxRatesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type fxRatesError = fxRatesErrors[keyof fxRatesErrors];
+
+export type fxRatesResponses = {
+    /**
+     * Successful Response
+     */
+    200: Rates;
+};
+
+export type fxRatesResponse = fxRatesResponses[keyof fxRatesResponses];
+
+export type fxRefreshData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/fx/refresh';
+};
+
+export type fxRefreshResponses = {
+    /**
+     * Successful Response
+     */
+    200: Rates;
+};
+
+export type fxRefreshResponse = fxRefreshResponses[keyof fxRefreshResponses];
 
 export type ordersDownloadTemplateData = {
     body?: never;

@@ -10,6 +10,7 @@ import {
   OrdersService,
   PurchasesService,
 } from "@/client"
+import { OrderRate } from "@/components/Fx"
 import { Button } from "@/components/ui/button"
 import {
   DialogContent,
@@ -64,6 +65,7 @@ export function Editor({
   const [site, setSite] = useState("")
   const warehouse_id = site || sites.data?.[0]?.id || ""
   const shop = all.find((s) => s.id === shopId)
+  const [day, setDay] = useState<string>()
   const [currency, setCurrency] = useState<OrderInput["currency"]>("CNY")
   const [rows, setRows] = useState([blank()])
   const [number] = useState(
@@ -265,7 +267,14 @@ export function Editor({
               <div className="grid gap-3 grid-cols-2 sm:grid-cols-[2fr_1fr_1fr]">
                 <label htmlFor="placed" className="col-span-full">
                   下单时间（北京时间，留空使用当前时间）
-                  <Input name="placed" id="placed" type="datetime-local" />
+                  <Input
+                    name="placed"
+                    id="placed"
+                    type="datetime-local"
+                    onChange={(e) =>
+                      setDay(e.target.value.slice(0, 10) || undefined)
+                    }
+                  />
                 </label>
                 <label htmlFor="number" className="col-span-2 sm:col-span-1">
                   订单号
@@ -292,21 +301,18 @@ export function Editor({
                     ))}
                   </select>
                 </label>
-                <label htmlFor="rate">
-                  汇率（兑人民币）
-                  <Input
-                    key={currency}
-                    id="rate"
-                    name="rate"
-                    type="number"
-                    required
-                    readOnly={currency === "CNY"}
-                    min="0.00000001"
-                    step="0.00000001"
-                    max="1000"
-                    defaultValue={currency === "CNY" ? "1" : ""}
+                {currency === "CNY" ? (
+                  <label htmlFor="rate">
+                    汇率（兑人民币）
+                    <Input id="rate" name="rate" value="1" readOnly />
+                  </label>
+                ) : (
+                  <OrderRate
+                    key={currency + (day ?? "")}
+                    currency={currency}
+                    day={day}
                   />
-                </label>
+                )}
               </div>
               {skus.isError ? (
                 <Button type="button" onClick={() => skus.refetch()}>

@@ -618,3 +618,18 @@ class Activity(SQLModel, table=True):
     method: str
     route: str
     created_at: datetime = Field(default_factory=get_datetime_utc, index=True)
+
+
+class FxDay(SQLModel, table=True):
+    day: str = Field(primary_key=True, max_length=10)
+    published: int = Field(sa_type=BigInteger)
+    next_update: int = Field(sa_type=BigInteger)
+    rates: dict[str, int] = Field(sa_type=JSON)
+
+
+class FxSync(SQLModel, table=True):
+    id: int = Field(primary_key=True)
+    attempted: int = Field(default=0, sa_type=BigInteger)
+    success: int = Field(default=0, sa_type=BigInteger)
+    retry_at: int = Field(default=0, sa_type=BigInteger)
+    failed: bool = False
