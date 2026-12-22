@@ -18,6 +18,9 @@ RUN bun run build
 
 FROM python:3.14
 
+# Exclude test and lint tools from deployment layers.
+ARG UV_NO_DEV=1
+
 ENV PYTHONUNBUFFERED=1
 
 # Install uv

@@ -20,7 +20,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
-import useAuth, { isLoggedIn } from "@/hooks/useAuth"
+import { isLoggedIn, useSessionActions } from "@/hooks/useAuth"
 
 const formSchema = z.object({
   username: z.email({ message: "请输入有效邮箱" }),
@@ -51,7 +51,7 @@ export const Route = createFileRoute("/login")({
 })
 
 function Login() {
-  const { loginMutation } = useAuth()
+  const { loginMutation } = useSessionActions()
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     mode: "onBlur",

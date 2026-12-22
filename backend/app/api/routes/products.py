@@ -121,14 +121,23 @@ def read_products(
         "cost_desc": c.cost.desc(),
         "recent": col(Product.created_at).desc(),
     }[sort]
-    rows = session.exec(
-        select(Product)
-        .join(stats, col(Product.id) == c.pid)
-        .where(filters[view])
-        .order_by(sort_key, col(Product.id))
-        .offset(skip)
-        .limit(limit)
-    ).all()
+    # The default page only needs IDs, not a second warehouse-wide aggregation.
+    if view == "all" and sort == "recent":
+        page = select(Product).where(
+            col(Product.id).in_(ids),
+            select(Variant.id).where(Variant.product_id == Product.id).exists(),
+        )
+    else:
+        page = (
+            select(Product).join(stats, col(Product.id) == c.pid).where(filters[view])
+        )
+    rows = (
+        session.exec(
+            page.order_by(sort_key, col(Product.id)).offset(skip).limit(limit)
+        ).all()
+        if skip < counts[view]
+        else []
+    )
     products = with_stock(session, list(rows))
     if products:
         covers = dict(

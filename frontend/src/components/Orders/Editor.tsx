@@ -20,18 +20,9 @@ import {
 import { Input } from "@/components/ui/input"
 import { useDirectoryContext } from "@/components/Workspace"
 import { useWarehouses, warehouseSelect } from "@/hooks/useWarehouses"
+import { amount, cents, download } from "@/lib/format"
 import { handleError } from "@/utils"
 
-export const amount = (n: number) => (n / 100).toFixed(2)
-export const cents = (s: string) => Math.round(Number(s) * 100)
-export function download(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement("a")
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10000)
-}
 const curr = [
   "CNY",
   "USD",

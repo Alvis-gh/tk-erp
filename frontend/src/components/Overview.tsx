@@ -2,15 +2,13 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { useState } from "react"
 import { OrdersService } from "@/client"
-import { amount } from "./Orders/Editor"
+import { amount, businessDate as day } from "@/lib/format"
 import { Button } from "./ui/button"
 import { useDirectoryContext } from "./Workspace"
 
 export function Overview() {
   const { current, user } = useDirectoryContext()
   const [days, change] = useState(7)
-  const day = (i: number) =>
-    new Date(Date.now() + 28800000 - 86400000 * i).toISOString().slice(0, 10)
   const start = day(days - 1),
     end = day(0)
   const query = useQuery({

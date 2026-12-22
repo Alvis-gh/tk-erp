@@ -17,13 +17,13 @@ import {
 import { Input } from "@/components/ui/input"
 import useAuth from "@/hooks/useAuth"
 import { useWarehouses } from "@/hooks/useWarehouses"
+import { amount, cents } from "@/lib/format"
 
-export const yuan = (cents: number) => `¥${(cents / 100).toFixed(2)}`
+export const yuan = (cents: number) => `¥${amount(cents)}`
 const selectClass =
   "h-9 w-full rounded-md border bg-background px-2 text-sm min-w-0"
 const blank = () => ({ sku: "", qty: "1", price: "" })
 type Draft = ReturnType<typeof blank>
-const cents = (price: string) => Math.round(Number(price) * 100)
 
 export function PurchaseEditor({
   suppliers,

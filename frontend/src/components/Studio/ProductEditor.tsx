@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react"
 import { toast } from "sonner"
 import {
@@ -7,7 +7,6 @@ import {
   type ProductCreate,
   type ProductPublic,
   ProductsService,
-  StudioService,
 } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
@@ -18,7 +17,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { handleError } from "@/utils"
-import { Gallery, useCover } from "./CatalogTools"
+import { Gallery, useGallery } from "./CatalogTools"
 import { ListingAssistant } from "./ListingAssistant"
 import { type Fields, Pricing } from "./Pricing"
 import { Details, Pictures, Preview } from "./ProductDetails"
@@ -123,17 +122,11 @@ export function ProductEditor({
         })) ?? [blank()],
       },
   )
-  const gallery = useQuery({
-    queryKey: ["gallery", product?.id],
-    enabled: !!product,
-    queryFn: async () =>
-      (await StudioService.gallery({ path: { id: product?.id ?? "" } })).data,
-  })
+  const gallery = useGallery(product?.id)
   const photos = product
     ? (gallery.data ?? []).map((img) => ({ ref: img.id ?? "", data: img.data }))
     : form.images.map((data, i) => ({ ref: `new-${i}`, data }))
-  const cover = useCover(product?.cover_id)
-  const photo = product ? cover.data : form.images[0]
+  const photo = photos[0]?.data
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   function patch(change: Partial<DraftWrite>) {

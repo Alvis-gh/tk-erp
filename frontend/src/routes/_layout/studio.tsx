@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useDirectoryContext } from "@/components/Workspace"
 import { useLocked } from "@/hooks/useLocked"
+import { useSearchTerm } from "@/hooks/useSearchTerm"
 import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/studio")({
@@ -130,7 +131,7 @@ function Studio() {
   const restricted = useLocked("studio")
   const { user } = useDirectoryContext()
   const [kind, tab] = useState<Kind>("source")
-  const [q, search] = useState("")
+  const [input, search, q, typing] = useSearchTerm()
   const [skip, page] = useState(0)
   const [id, edit] = useState<string>()
   const [title, name] = useState("")
@@ -150,8 +151,10 @@ function Studio() {
   }
   const list = useQuery({
     queryKey: ["desk", user?.id, kind, skip, q],
-    queryFn: async () =>
-      (await StudioService.entries({ query: { kind, skip, q } })).data,
+    enabled: !typing,
+    gcTime: 30000,
+    queryFn: async ({ signal }) =>
+      (await StudioService.entries({ signal, query: { kind, skip, q } })).data,
   })
   const save = useMutation({
     mutationFn: async (entry: EntryInput | string) => {
@@ -239,7 +242,7 @@ function Studio() {
             <Input
               placeholder="搜索名称"
               aria-label="搜索记录"
-              value={q}
+              value={input}
               onChange={(e) => {
                 page(0)
                 search(e.target.value)
@@ -257,7 +260,7 @@ function Studio() {
           </div>
           {list.isError ? (
             <Button onClick={() => list.refetch()}>重新加载</Button>
-          ) : !list.data ? (
+          ) : typing || !list.data ? (
             <p>加载中…</p>
           ) : list.data.length === 0 ? (
             <p className="text-muted-foreground text-center py-8">暂无记录</p>

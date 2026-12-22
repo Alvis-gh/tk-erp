@@ -18,7 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
-import useAuth, { isLoggedIn } from "@/hooks/useAuth"
+import { isLoggedIn, useSessionActions } from "@/hooks/useAuth"
 
 const formSchema = z
   .object({
@@ -56,7 +56,7 @@ export const Route = createFileRoute("/signup")({
 })
 
 function SignUp() {
-  const { signUpMutation } = useAuth()
+  const { signUpMutation } = useSessionActions()
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     mode: "onBlur",

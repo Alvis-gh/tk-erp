@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { matches, useDirectoryContext } from "@/components/Workspace"
+import { downloadCsv, quote } from "@/lib/format"
 
 const columns = {
   market: "市场",
@@ -20,10 +21,6 @@ const columns = {
 }
 type Column = keyof typeof columns
 const keys = Object.keys(columns) as Column[]
-function csvCell(text: string) {
-  const safe = /^[\s\uFEFF]*[=+@\-＝＋＠－]/u.test(text) ? `'${text}` : text
-  return `"${safe.replace(/"/g, '""')}"`
-}
 function download(shops: ShopPublic[]) {
   const data = [
     ["店铺名称", "市场", "店铺编号", "备注"],
@@ -34,15 +31,10 @@ function download(shops: ShopPublic[]) {
       shop.notes ?? "",
     ]),
   ]
-  const csv = data.map((row) => row.map(csvCell).join(",")).join("\r\n")
-  const url = URL.createObjectURL(
-    new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }),
+  downloadCsv(
+    data.map((row) => row.map(quote).join(",")),
+    "店铺档案.csv",
   )
-  const link = document.createElement("a")
-  link.href = url
-  link.download = "店铺档案.csv"
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 export function ShopTable({
   edit,

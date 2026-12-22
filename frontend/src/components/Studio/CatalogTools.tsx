@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ImagePlus, Upload } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   type ProductInput,
@@ -8,7 +8,6 @@ import {
   ProductsService,
   StudioService,
 } from "@/client"
-import { download } from "@/components/Orders/Editor"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -17,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { download } from "@/lib/format"
 import { handleError } from "@/utils"
 import { jpeg, move } from "./photos"
 import { Assets } from "./Resources"
@@ -260,25 +260,51 @@ export function CatalogTools({
   )
 }
 
-export function useCover(id?: string | null) {
-  return useQuery({
+function useCover(id?: string | null) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const [visible, show] = useState(false)
+  useEffect(() => {
+    const target = ref.current
+    if (!target || !id || visible) return
+    if (!window.IntersectionObserver) {
+      show(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) show(true)
+      },
+      { rootMargin: "160px" },
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [visible, id])
+  const cover = useQuery({
     queryKey: ["cover", id],
-    enabled: !!id,
+    enabled: !!id && visible,
+    gcTime: 30000,
     staleTime: 300000,
-    queryFn: async () =>
-      (await ProductsService.cover({ path: { id: id ?? "" } })).data,
+    queryFn: async ({ signal }) =>
+      (await ProductsService.cover({ signal, path: { id: id ?? "" } })).data,
+  })
+  return { ref, cover }
+}
+export function useGallery(id?: string) {
+  return useQuery({
+    queryKey: ["gallery", id],
+    enabled: !!id,
+    gcTime: 0,
+    staleTime: 15000,
+    queryFn: async ({ signal }) =>
+      (await StudioService.gallery({ signal, path: { id: id ?? "" } })).data,
   })
 }
 export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
   const [open, set] = useState(false)
   const path = { id: p.id }
   const cache = useQueryClient()
-  const cover = useCover(p.cover_id)
-  const query = useQuery({
-    queryKey: ["gallery", p.id],
-    enabled: open,
-    queryFn: async () => (await StudioService.gallery({ path })).data,
-  })
+  const { ref, cover } = useCover(p.cover_id)
+  const query = useGallery(open ? p.id : undefined)
   const drag = useRef<number | null>(null)
   const change = useMutation({
     mutationFn: async (input: File | string | string[] | { image: string }) => {
@@ -319,6 +345,7 @@ export function Gallery({ p, locked }: { p: ProductPublic; locked: boolean }) {
     <Dialog open={open} onOpenChange={set}>
       <button
         type="button"
+        ref={ref}
         onClick={() => set(true)}
         className="flex size-16 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed bg-muted/50 text-xs text-muted-foreground hover:border-teal-500 hover:text-teal-600"
       >

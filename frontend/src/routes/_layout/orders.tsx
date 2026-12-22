@@ -9,7 +9,7 @@ import {
   type SalePublic,
 } from "@/client"
 import { Batch } from "@/components/Orders/Batch"
-import { amount, cents, Editor, labels } from "@/components/Orders/Editor"
+import { Editor, labels } from "@/components/Orders/Editor"
 import { OrderLab } from "@/components/Orders/OrderLab"
 import { Button } from "@/components/ui/button"
 import {
@@ -21,7 +21,9 @@ import {
 import { Input } from "@/components/ui/input"
 import { useDirectoryContext } from "@/components/Workspace"
 import { useLocked } from "@/hooks/useLocked"
+import { useSearchTerm } from "@/hooks/useSearchTerm"
 import { useWarehouses } from "@/hooks/useWarehouses"
+import { amount, cents } from "@/lib/format"
 import { handleError } from "@/utils"
 export const Route = createFileRoute("/_layout/orders")({
   component: Orders,
@@ -246,7 +248,7 @@ function Orders() {
   const restricted = useLocked("orders")
   const { current, user, select, all } = useDirectoryContext()
   const sites = useWarehouses()
-  const [q, search] = useState("")
+  const [input, search, q, typing] = useSearchTerm()
   const { status = "" } = Route.useSearch()
   const navigate = Route.useNavigate()
   const filter = (value: string) =>
@@ -259,9 +261,12 @@ function Orders() {
   const cache = useQueryClient()
   const result = useQuery({
     queryKey: ["orders", user?.id, current?.id, q, status, skip],
-    queryFn: async () =>
+    enabled: !typing,
+    gcTime: 30000,
+    queryFn: async ({ signal }) =>
       (
         await OrdersService.listOrders({
+          signal,
           query: { shop_id: current?.id, q, status, skip },
         })
       ).data,
@@ -292,17 +297,17 @@ function Orders() {
   })
   const count = result.data?.count ?? 0
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">销售订单</h1>
+          <h1 className="text-2xl font-bold">销售订单</h1>
           <p className="text-sm text-muted-foreground">
             共 {count} 单 · 本地管理，尚未连接平台
           </p>
         </div>
         {!restricted && (
-          <div className="flex flex-wrap gap-2">
-            <Batch sales={result.data?.data ?? []} />
+          <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-wrap sm:w-auto">
+            <Batch sales={typing ? [] : (result.data?.data ?? [])} />
             {(["simulation", "excel", "manual"] as const).map((m) => (
               <Button
                 key={m}
@@ -333,7 +338,7 @@ function Orders() {
           <Button
             size="sm"
             key={k}
-            variant={k === status ? "secondary" : "ghost"}
+            variant={k === status ? "default" : "ghost"}
             aria-pressed={status === k}
             onClick={() => {
               filter(k)
@@ -348,14 +353,14 @@ function Orders() {
           placeholder="订单号、运单号、SKU 或商品"
           aria-label="搜索订单"
           maxLength={120}
-          value={q}
+          value={input}
           onChange={(e) => {
             search(e.target.value)
             page(0)
           }}
         />
       </div>
-      {result.isPending ? (
+      {typing || result.isPending ? (
         <p>正在加载订单…</p>
       ) : result.isError ? (
         <Button onClick={() => result.refetch()}>重新加载订单</Button>
@@ -413,13 +418,19 @@ function Orders() {
                   </p>
                 )}
               </div>
-              <div className="text-right">
+              <div className="flex w-full flex-wrap items-baseline justify-between gap-2 sm:block sm:w-auto sm:text-right tabular-nums">
                 <strong className="text-base">
                   {s.currency} {amount(s.amount_cents)}
                 </strong>
                 {s.refund_cents > 0 && <p>已退 {amount(s.refund_cents)}</p>}
                 {s.status !== "cancelled" && (
-                  <p>
+                  <p
+                    className={
+                      s.profit_cny < 0
+                        ? "text-rose-600 dark:text-rose-400"
+                        : "text-teal-700 dark:text-teal-300"
+                    }
+                  >
                     {s.status === "pending" ? "预计利润" : "利润"} ¥
                     {amount(s.profit_cny)}
                   </p>

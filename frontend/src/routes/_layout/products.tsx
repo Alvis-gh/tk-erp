@@ -8,7 +8,7 @@ import {
   Plus,
   Search,
 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import { toast } from "sonner"
 import {
   type DraftWrite,
@@ -17,17 +17,16 @@ import {
   ProductsService,
   StudioService,
 } from "@/client"
-import { download } from "@/components/Orders/Editor"
 import { BatchEdit } from "@/components/Studio/BatchSpecs"
 import { CatalogTools, Gallery } from "@/components/Studio/CatalogTools"
 import { Drafts } from "@/components/Studio/Drafts"
-import { ProductEditor } from "@/components/Studio/ProductEditor"
 import { remap } from "@/components/Studio/photos"
 import { Workshop } from "@/components/Studio/Workshop"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import useAuth from "@/hooks/useAuth"
 import { useLocked } from "@/hooks/useLocked"
+import { downloadCsv, amount as money, quote } from "@/lib/format"
 import { handleError } from "@/utils"
 
 export const Route = createFileRoute("/_layout/products")({
@@ -35,8 +34,11 @@ export const Route = createFileRoute("/_layout/products")({
   head: () => ({ meta: [{ title: "商品库 · TK-ERP" }] }),
 })
 
+const ProductEditor = lazy(async () => ({
+  default: (await import("@/components/Studio/ProductEditor")).ProductEditor,
+}))
+
 const size = 20
-const money = (cents: number) => (cents / 100).toFixed(2)
 
 const views = {
   all: "全部",
@@ -62,9 +64,6 @@ const initial = {
 const columns =
   "lg:grid-cols-[18px_minmax(0,2.5fr)_minmax(0,1fr)_70px_82px_124px]"
 const link = "text-teal-700 hover:underline dark:text-teal-300"
-const quote = (s: string) =>
-  `"${/^\s*[=+@－＋＝＠-]|^[\t\r\n]/.test(s) ? "'" : ""}${s.replace(/"/g, '""')}"`
-
 function exportRows(rows: ProductPublic[]) {
   const lines = [
     "商品名称,分类,SKU,规格,成本（元）,重量（克）,库存",
@@ -82,12 +81,7 @@ function exportRows(rows: ProductPublic[]) {
       ),
     ),
   ]
-  download(
-    new Blob(["\uFEFF", lines.join("\r\n")], {
-      type: "text/csv;charset=utf-8",
-    }),
-    "商品库存.csv",
-  )
+  downloadCsv(lines, "商品库存.csv")
 }
 function Catalog() {
   const restricted = useLocked("products")
@@ -118,9 +112,11 @@ function Catalog() {
   const { data, isError, refetch } = useQuery({
     queryKey: ["products", user?.id, filter],
     enabled: !!user,
-    queryFn: async () =>
+    gcTime: 60000,
+    queryFn: async ({ signal }) =>
       (
         await ProductsService.readProducts({
+          signal,
           query: { ...filter, limit: size },
         })
       ).data,
@@ -209,7 +205,7 @@ function Catalog() {
     }
   }, [data, filter.skip])
   return (
-    <section className="space-y-5">
+    <section className="space-y-3 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-baseline gap-3">
           <h1 className="text-2xl font-bold">商品库</h1>
@@ -218,7 +214,7 @@ function Catalog() {
           </span>
         </div>
         {!restricted && (
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:flex-wrap sm:w-auto">
             <Drafts
               userId={user?.id}
               edit={(value) => {
@@ -250,7 +246,7 @@ function Catalog() {
               type="button"
               aria-pressed={filter.view === v}
               onClick={() => update({ view: v })}
-              className="flex shrink-0 flex-col sm:flex-row items-center gap-1 sm:gap-2 border-b-2 border-transparent py-4 text-muted-foreground hover:text-foreground aria-pressed:border-teal-600 aria-pressed:text-teal-700 aria-pressed:font-semibold dark:aria-pressed:text-teal-300"
+              className="flex shrink-0 flex-col sm:flex-row items-center gap-1 sm:gap-2 border-b-2 border-transparent py-2 sm:py-4 text-muted-foreground hover:text-foreground aria-pressed:border-teal-600 aria-pressed:text-teal-700 aria-pressed:font-semibold dark:aria-pressed:text-teal-300"
             >
               {views[v]}
               <span className="rounded bg-muted px-1.5 text-xs tabular-nums">
@@ -259,21 +255,21 @@ function Catalog() {
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-2 p-4 items-center">
+        <div className="flex flex-wrap gap-2 p-3 sm:p-4 items-center">
           <div className="relative w-full sm:w-72">
             <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
             <Input
               aria-label="搜索商品"
               type="search"
               className="pl-9"
-              placeholder="搜索名称、SKU、规格、分类、品牌或标签"
+              placeholder="名称、SKU、规格、分类、品牌或标签"
               maxLength={150}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           <select
-            className="h-9 max-w-40 rounded-md border px-2 bg-background"
+            className="h-9 min-w-0 flex-1 sm:flex-none max-w-40 rounded-md border px-2 bg-background"
             aria-label="商品分类"
             value={filter.category === undefined ? "" : `c${filter.category}`}
             onChange={(e) =>
@@ -293,7 +289,7 @@ function Catalog() {
           </select>
           <select
             aria-label="商品排序"
-            className="h-9 rounded-md border px-2 bg-background"
+            className="h-9 min-w-0 flex-1 sm:flex-none rounded-md border px-2 bg-background"
             value={filter.sort}
             onChange={(e) =>
               update({ sort: e.target.value as keyof typeof sorts })
@@ -542,16 +538,18 @@ function Catalog() {
         </div>
       )}
       {editing !== undefined && (
-        <ProductEditor
-          draft={draft}
-          product={rows.find((row) => row.id === editing?.id) ?? editing}
-          pending={change.isPending}
-          close={() => {
-            setDraft(undefined)
-            setEditing(undefined)
-          }}
-          save={(body) => change.mutate({ body, id: editing?.id })}
-        />
+        <Suspense fallback={<p role="status">正在加载商品编辑器…</p>}>
+          <ProductEditor
+            draft={draft}
+            product={rows.find((row) => row.id === editing?.id) ?? editing}
+            pending={change.isPending}
+            close={() => {
+              setDraft(undefined)
+              setEditing(undefined)
+            }}
+            save={(body) => change.mutate({ body, id: editing?.id })}
+          />
+        </Suspense>
       )}
     </section>
   )

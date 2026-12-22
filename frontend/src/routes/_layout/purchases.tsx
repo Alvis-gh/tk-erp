@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input"
 import useAuth from "@/hooks/useAuth"
 import { useLocked } from "@/hooks/useLocked"
+import { useSearchTerm } from "@/hooks/useSearchTerm"
 import { useWarehouses, warehouseSelect } from "@/hooks/useWarehouses"
 import { handleError } from "@/utils"
 
@@ -67,7 +68,7 @@ function Purchases() {
   const [editor, setEditor] = useState<"order" | "supplier" | SupplierPublic>()
   const [status, setStatus] = useState<Status>("all")
   const [skip, setSkip] = useState(0)
-  const [q, setQ] = useState("")
+  const [input, setQ, q, typing] = useSearchTerm()
   const [keyword, setKeyword] = useState("")
   const suppliers = useQuery({
     queryKey: ["suppliers", user?.id],
@@ -76,9 +77,10 @@ function Purchases() {
   })
   const orders = useQuery({
     queryKey: ["purchases", user?.id, status, skip, q],
-    enabled: !!user && !directory,
-    queryFn: async () =>
-      (await api.listPurchases({ query: { q, status, skip } })).data,
+    enabled: !!user && !directory && !typing,
+    gcTime: 30000,
+    queryFn: async ({ signal }) =>
+      (await api.listPurchases({ signal, query: { q, status, skip } })).data,
   })
   const list = suppliers.data ?? []
   const visible = list.filter((s) =>
@@ -86,7 +88,7 @@ function Purchases() {
       v?.toLowerCase().includes(keyword.trim().toLowerCase()),
     ),
   )
-  const page = orders.data
+  const page = typing ? undefined : orders.data
   const change = useMutation({
     mutationFn: async (a: Action) => {
       if ("order" in a) await api.createPurchase({ body: a.order })
@@ -367,7 +369,7 @@ function Purchases() {
               type="search"
               aria-label="搜索采购单"
               placeholder="搜索单号、供应商、商品或 SKU"
-              value={q}
+              value={input}
               maxLength={120}
               onChange={(e) => {
                 setQ(e.target.value)

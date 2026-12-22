@@ -8,7 +8,7 @@ import {
   Wallet,
   Warehouse,
 } from "lucide-react"
-import { type FormEvent, useState } from "react"
+import { type FormEvent, useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
   InventoryService as api,
@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input"
 import { Location, WarehouseTools } from "@/components/WarehouseTools"
 import useAuth from "@/hooks/useAuth"
 import { useLocked } from "@/hooks/useLocked"
+import { useSearchTerm } from "@/hooks/useSearchTerm"
 import { useWarehouses, warehouseSelect } from "@/hooks/useWarehouses"
 import { handleError } from "@/utils"
 
@@ -80,7 +81,7 @@ function Inventory() {
   const warehouse_id = site?.id ?? ""
   const [edit, setEdit] = useState<Edit | "new" | "rename">()
   const [ledger, setLedger] = useState(false)
-  const [q, setQ] = useState("")
+  const [input, setQ, q, typing] = useSearchTerm()
   const [onlyLow, setOnlyLow] = useState(false)
   const [page, setPage] = useState(0)
   const stock = useQuery({
@@ -90,28 +91,58 @@ function Inventory() {
   })
   const log = useQuery({
     queryKey: ["inventory", user?.id, warehouse_id, "history", page, q],
-    enabled: !!warehouse_id && ledger,
-    queryFn: async () =>
+    enabled: !!warehouse_id && ledger && !typing,
+    gcTime: 30000,
+    queryFn: async ({ signal }) =>
       (
         await api.history({
+          signal,
           path: { warehouse_id },
           query: { q, skip: page * pageSize },
         })
       ).data,
   })
   const rows = stock.data ?? []
-  const filtered = rows.filter(
-    (r) =>
-      (!onlyLow || low(r)) &&
-      [
-        r.code,
-        r.name,
-        r.spec,
-        r.zone ?? "",
-        r.rack ?? "",
-        r.bin_code ?? "",
-      ].some((v) => v.toLowerCase().includes(q.trim().toLowerCase())),
-  )
+  const totals = useMemo(() => {
+    const sums = {
+      quantity: 0,
+      value: 0,
+      low: 0,
+      incoming: 0,
+      unassigned: 0,
+      need: 0,
+      budget: 0,
+    }
+    for (const r of stock.data ?? []) {
+      sums.quantity += r.quantity
+      sums.value += r.quantity * r.cost_cents
+      sums.incoming += r.incoming ?? 0
+      sums.unassigned += r.unassigned ?? 0
+      if (low(r)) {
+        sums.low++
+        const units = replenish(r)
+        sums.need += units
+        sums.budget += units * r.cost_cents
+      }
+    }
+    return sums
+  }, [stock.data])
+  const term = input.trim().toLowerCase()
+  const filtered =
+    ledger || (!onlyLow && !term)
+      ? rows
+      : rows.filter(
+          (r) =>
+            (!onlyLow || low(r)) &&
+            [
+              r.code,
+              r.name,
+              r.spec,
+              r.zone ?? "",
+              r.rack ?? "",
+              r.bin_code ?? "",
+            ].some((v) => v.toLowerCase().includes(term)),
+        )
   const change = useMutation({
     mutationFn: async (a: Change) => {
       if ("name" in a)
@@ -191,19 +222,19 @@ function Inventory() {
   const metrics = [
     {
       title: "在库数量",
-      value: `${rows.reduce((n, r) => n + r.quantity, 0).toLocaleString()} 件`,
+      value: `${totals.quantity.toLocaleString()} 件`,
       icon: Boxes,
       tint: "bg-teal-100 text-teal-800",
     },
     {
       title: "库存估值",
-      value: money(rows.reduce((n, r) => n + r.quantity * r.cost_cents, 0)),
+      value: money(totals.value),
       icon: Wallet,
       tint: "bg-indigo-100 text-indigo-800",
     },
     {
       title: "低库存 SKU",
-      value: rows.filter(low).length,
+      value: totals.low,
       icon: TriangleAlert,
       tint: "bg-amber-100 text-amber-800",
     },
@@ -212,7 +243,7 @@ function Inventory() {
   const more = ledger ? log.data?.more : filtered.length > (page + 1) * pageSize
   const dialog = typeof edit === "object" ? edit : null
   return (
-    <section className="space-y-5">
+    <section className="space-y-3 sm:space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">库存管理</h1>
@@ -220,10 +251,13 @@ function Inventory() {
             按仓库查看库存，金额按商品档案当前成本估算
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Warehouse size={18} className="text-muted-foreground" />
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+          <Warehouse
+            size={18}
+            className="hidden sm:block text-muted-foreground"
+          />
           <select
-            className={`${warehouseSelect} max-w-44`}
+            className={`${warehouseSelect} flex-1 w-24 sm:w-auto sm:max-w-44`}
             aria-label="当前仓库"
             value={warehouse_id}
             onChange={(e) => {
@@ -266,43 +300,33 @@ function Inventory() {
           scan={(row, kind) => setEdit({ row, kind, reference: reference() })}
         />
       )}
-      <div className="grid sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-[1fr_1.35fr_1fr] sm:grid-cols-3 gap-2 sm:gap-3">
         {metrics.map((m) => (
           <div
             key={m.title}
-            className="panel p-4 flex justify-between gap-2 items-center"
+            className="panel p-2 sm:p-4 flex justify-between gap-2 items-center"
           >
             <div className="min-w-0">
-              <p className="text-sm text-muted-foreground">{m.title}</p>
-              <p className="font-semibold text-xl mt-1 tabular-nums break-all">
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                {m.title}
+              </p>
+              <p className="font-semibold text-sm sm:text-xl mt-1 tabular-nums break-all">
                 {stock.data ? m.value : "—"}
               </p>
             </div>
-            <m.icon className={`p-2 size-10 shrink-0 rounded-xl ${m.tint}`} />
+            <m.icon
+              className={`hidden lg:block p-2 size-10 shrink-0 rounded-xl ${m.tint}`}
+            />
           </div>
         ))}
       </div>
       {stock.data && !ledger && (
         <div className="panel p-4 text-sm space-y-1">
           <div className="flex flex-wrap gap-x-5 gap-y-2 font-semibold">
-            <span>
-              本仓在途 {rows.reduce((n, r) => n + (r.incoming ?? 0), 0)} 件
-            </span>
-            <span>
-              未分仓采购 {rows.reduce((n, r) => n + (r.unassigned ?? 0), 0)} 件
-            </span>
-            <span>
-              建议补货 {rows.filter(low).reduce((n, r) => n + replenish(r), 0)}{" "}
-              件
-            </span>
-            <span>
-              预计成本{" "}
-              {money(
-                rows
-                  .filter(low)
-                  .reduce((n, r) => n + replenish(r) * r.cost_cents, 0),
-              )}
-            </span>
+            <span>本仓在途 {totals.incoming} 件</span>
+            <span>未分仓采购 {totals.unassigned} 件</span>
+            <span>建议补货 {totals.need} 件</span>
+            <span>预计成本 {money(totals.budget)}</span>
           </div>
           <p className="text-xs text-muted-foreground">
             可用量达到或低于安全线时，建议补至安全库存的两倍，扣除本仓在途。未分仓采购跨仓共享，请先核对以免重复下单。
@@ -334,7 +358,7 @@ function Inventory() {
             type="search"
             placeholder="搜索商品、SKU 或规格"
             maxLength={150}
-            value={q}
+            value={input}
             className="max-w-xs"
             onChange={(e) => {
               setQ(e.target.value)
@@ -356,7 +380,7 @@ function Inventory() {
           >
             加载失败，重新加载
           </Button>
-        ) : !stock.data || (ledger && !log.data) ? (
+        ) : !stock.data || (ledger && (typing || !log.data)) ? (
           <p className="p-5">加载中…</p>
         ) : ledger ? (
           <div className="divide-y">

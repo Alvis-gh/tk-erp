@@ -2,16 +2,14 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useState } from "react"
 import { OrdersService, type Totals } from "@/client"
-import { amount, download } from "@/components/Orders/Editor"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useDirectoryContext } from "@/components/Workspace"
+import { amount, businessDate as date, downloadCsv, quote } from "@/lib/format"
 export const Route = createFileRoute("/_layout/reports")({
   component: Reports,
   head: () => ({ meta: [{ title: "经营报表 · TK-ERP" }] }),
 })
-const date = (back = 0) =>
-  new Date(Date.now() + 28800000 - back * 86400000).toISOString().slice(0, 10)
 const dimensions = { by_day: "日期", by_shop: "店铺", by_currency: "原币种" }
 const expenses = {
   creator: "达人佣金",
@@ -36,8 +34,6 @@ const values = (v: Totals) => [
   amount(v.loss_amount ?? 0),
   ...Object.keys(expenses).map((k) => amount(v.breakdown?.[k] ?? 0)),
 ]
-const quote = (s: string) =>
-  `"${/^\s*[=+@－＋＝＠-]|^[\t\r\n]/.test(s) ? "'" : ""}${s.replace(/"/g, '""')}"`
 function Reports() {
   const { current, user } = useDirectoryContext()
   const [start, setStart] = useState(() => date(29))
@@ -81,10 +77,8 @@ function Reports() {
       columns.join(","),
       ...rows.map((v) => [quote(v.name), ...values(v)].join(",")),
     ]
-    download(
-      new Blob([`\uFEFF${lines.join("\r\n")}`], {
-        type: "text/csv;charset=utf-8",
-      }),
+    downloadCsv(
+      lines,
       `经营报表-${dimensions[dimension]}-${start}-${end}-CNY.csv`,
     )
   }

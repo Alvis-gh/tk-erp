@@ -3,9 +3,9 @@ import { useState } from "react"
 import { createPortal } from "react-dom"
 import { toast } from "sonner"
 import { InventoryService, type StockRow } from "@/client"
-import { amount, download } from "@/components/Orders/Editor"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { amount, downloadCsv } from "@/lib/format"
 import { handleError } from "@/utils"
 
 const location = (r: StockRow) =>
@@ -193,12 +193,7 @@ export function WarehouseTools({
         ].join(","),
       ),
     ]
-    download(
-      new Blob([`\uFEFF${lines.join("\r\n")}`], {
-        type: "text/csv;charset=utf-8",
-      }),
-      "采购建议.csv",
-    )
+    downloadCsv(lines, "采购建议.csv")
   }
   const labels = filtered.slice(0, 30)
   const cards = print

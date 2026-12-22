@@ -16,19 +16,26 @@ const isLoggedIn = () => {
 }
 
 const useAuth = () => {
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const { showErrorToast } = useCustomToast()
-
   const {
     data: user,
     isError: userError,
     refetch: reloadUser,
   } = useQuery<UserPublic | null, Error>({
     queryKey: ["currentUser"],
-    queryFn: async () => (await UsersService.readUserMe()).data,
+    queryFn: async ({ signal }) =>
+      (await UsersService.readUserMe({ signal })).data,
     enabled: isLoggedIn(),
+    staleTime: 15000,
+    refetchOnWindowFocus: "always",
   })
+
+  return { user, userError, reloadUser }
+}
+
+export function useSessionActions() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { showErrorToast } = useCustomToast()
 
   const signUpMutation = useMutation({
     mutationFn: (data: UserRegister) =>
@@ -67,9 +74,6 @@ const useAuth = () => {
     signUpMutation,
     loginMutation,
     logout,
-    userError,
-    reloadUser,
-    user,
   }
 }
 

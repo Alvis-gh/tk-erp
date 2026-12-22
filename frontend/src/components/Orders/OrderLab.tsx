@@ -124,18 +124,26 @@ function Workspace({ market, userId }: { market: Market; userId: string }) {
     },
   })
   const disabled = locked || mutation.isPending || query.isFetching || !state
+  const orders = Object.values(state?.orders ?? {})
+  const waiting =
+    5 +
+    (state?.generated ?? 0) -
+    orders.filter((o) => !o.id.includes("-") && o.id !== "91001").length
+  const { refetch } = query
   const { mutate } = mutation
   useEffect(() => {
     if (!auto || disabled) return
     const timer = window.setInterval(() => {
-      if (!document.hidden) mutate({ action: "sync" })
+      if (document.hidden) return
+      // Idle checks should not rewrite the snapshot and audit log every 30s.
+      if (waiting > 0) mutate({ action: "sync" })
+      else void refetch()
     }, 30000)
     return () => window.clearInterval(timer)
-  }, [auto, disabled, mutate])
+  }, [auto, disabled, mutate, waiting, refetch])
   if (query.isError)
     return <Button onClick={() => query.refetch()}>读取失败，重新加载</Button>
   if (!state || !query.data) return <p>正在读取演练进度…</p>
-  const orders = Object.values(state.orders ?? {})
   const visible = orders.filter(
     (o) =>
       groups[filter].includes(o.state) &&
@@ -143,10 +151,6 @@ function Workspace({ market, userId }: { market: Market; userId: string }) {
         x?.toLowerCase().includes(term.trim().toLowerCase()),
       ),
   )
-  const waiting =
-    5 +
-    (state.generated ?? 0) -
-    orders.filter((o) => !o.id.includes("-") && o.id !== "91001").length
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
