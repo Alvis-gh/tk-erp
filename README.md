@@ -6,7 +6,19 @@
 
 面向 TikTok Shop 运营团队的中文店铺管理系统，基于 [Full Stack FastAPI Template](https://github.com/fastapi/full-stack-fastapi-template) 开发，沿用 [MIT 许可](LICENSE)。
 
-## V0.9.32 试用指南
+## V0.9.33 试用指南
+
+### 授权、刊登与库存演练
+
+在 **店铺管理 → TikTok Shop API** 选择模拟站点，展开「授权、刊登与库存演练」。输入虚构商品名、SKU、刊登库存与目标库存，点击「运行离线演练」。目标可填 0。该操作使用店铺写权限，无需任何真实密钥。
+
+1. 在内存中模拟授权码交换、一次性回调状态校验和令牌续期。使用虚拟时间推进，不会打开授权网页。
+2. 用样例类目、图片、价格和仓库组装单 SKU 刊登请求，核对初始库存，更新后再次读取。模拟待审核不代表平台已审核通过。
+3. 独立样例订单的通知按原始正文验签，重复通知与较旧的状态会被忽略。可切换为回调不匹配、刷新令牌过期或正文被改动，验证中止行为。
+
+每次请求独立运行，不保存授权信息、模拟库存或通知记录。尚未开放公网回调、真实授权、平台写入或跨请求去重。正式接入前需核对卖家授权参数、类目要求和各市场权限。
+
+参考 [TikTok Shop 商品接入指南](https://partner.tiktokshop.com/docv2/page/solution-guidance-product-api)、[库存更新](https://partner.tiktokshop.com/docv2/page/update-inventory) 与 [Webhook 指南](https://partner.tiktokshop.com/docv2/page/64f1997e93f5dc028e357341)。
 
 ### TikTok Shop 模拟联调
 

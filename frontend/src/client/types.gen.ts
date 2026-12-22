@@ -354,6 +354,36 @@ export type EntryInput = {
 };
 
 /**
+ * Exercise
+ */
+export type Exercise = {
+    /**
+     * Market
+     */
+    market: 'MY' | 'TH' | 'VN' | 'PH' | 'SG' | 'ID';
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Sku
+     */
+    sku: string;
+    /**
+     * Initial
+     */
+    initial: number;
+    /**
+     * Target
+     */
+    target: number;
+    /**
+     * Fault
+     */
+    fault?: 'none' | 'state' | 'expired_refresh' | 'bad_signature';
+};
+
+/**
  * Expenses
  */
 export type Expenses = {
@@ -623,6 +653,41 @@ export type OrderInput = {
      * Lines
      */
     lines: Array<SalesItem>;
+};
+
+/**
+ * Outcome
+ */
+export type Outcome = {
+    /**
+     * Mode
+     */
+    mode?: 'mock';
+    /**
+     * Shop
+     */
+    shop: string;
+    /**
+     * Refreshed
+     */
+    refreshed: boolean;
+    product: Product;
+    /**
+     * Initial
+     */
+    initial: number;
+    /**
+     * Deliveries
+     */
+    deliveries: Array<string>;
+    /**
+     * Order Id
+     */
+    order_id: string;
+    /**
+     * Order Status
+     */
+    order_status: string;
 };
 
 /**
@@ -3168,6 +3233,31 @@ export type studioActivityResponses = {
 };
 
 export type studioActivityResponse = studioActivityResponses[keyof studioActivityResponses];
+
+export type shopsTiktokExerciseData = {
+    body: Exercise;
+    path?: never;
+    query?: never;
+    url: '/api/v1/shops/tiktok/exercise';
+};
+
+export type shopsTiktokExerciseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type shopsTiktokExerciseError = shopsTiktokExerciseErrors[keyof shopsTiktokExerciseErrors];
+
+export type shopsTiktokExerciseResponses = {
+    /**
+     * Successful Response
+     */
+    200: Outcome;
+};
+
+export type shopsTiktokExerciseResponse = shopsTiktokExerciseResponses[keyof shopsTiktokExerciseResponses];
 
 export type shopsTiktokPreviewData = {
     body?: never;

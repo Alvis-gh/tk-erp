@@ -3,6 +3,7 @@ import { useState } from "react"
 import { ShopsService, type shopsTiktokPreviewData } from "@/client"
 import { Button } from "@/components/ui/button"
 import { extractErrorMessage } from "@/utils"
+import { TikTokExercise } from "./TikTokExercise"
 
 const markets = {
   MY: "马来西亚",
@@ -148,6 +149,7 @@ export function TikTokPreview() {
           </p>
         </div>
       )}
+      <TikTokExercise key={market} market={market} />
     </section>
   )
 }

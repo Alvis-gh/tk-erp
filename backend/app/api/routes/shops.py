@@ -18,9 +18,19 @@ from app.models import (
     Variant,
 )
 from app.tiktok import Market, PlatformError, Scenario
-from app.tiktok_mock import Preview, simulate
+from app.tiktok_mock import Exercise, Outcome, Preview, exercise, simulate
 
 router = APIRouter(prefix="/shops", tags=["shops"])
+
+
+@router.post("/tiktok/exercise")
+def tiktok_exercise(body: Exercise, _current_user: CurrentUser) -> Outcome:
+    try:
+        return exercise(body)
+    except PlatformError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    except (ValidationError, httpx.HTTPError, KeyError, IndexError) as exc:
+        raise HTTPException(502, "模拟接口响应异常") from exc
 
 
 @router.get("/tiktok/preview")

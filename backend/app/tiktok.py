@@ -1,4 +1,4 @@
-"""Read-only TikTok Shop 202309 adapter. Transport is always supplied by the caller."""
+"""TikTok Shop 202309 adapter. Transport is always supplied by the caller."""
 
 import hmac
 import json
@@ -103,7 +103,7 @@ class Reader:
         self.retries = 0
 
     def request(
-        self, path: str, query: dict[str, str], payload: dict[str, str] | None = None
+        self, path: str, query: dict[str, str], payload: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         body = (
             b""
@@ -124,7 +124,11 @@ class Reader:
                     "x-tts-access-token": creds.token,
                 },
             )
-            if response.status_code == 429 and not attempt:
+            if (
+                response.status_code == 429
+                and not attempt
+                and (payload is None or path in {PRODUCTS, ORDERS})
+            ):
                 delay = response.headers.get("Retry-After", "1")
                 if (
                     not delay.isascii()

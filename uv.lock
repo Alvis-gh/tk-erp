@@ -64,7 +64,7 @@ wheels = [
 
 [[package]]
 name = "app"
-version = "0.9.32"
+version = "0.9.33"
 source = { editable = "backend" }
 dependencies = [
     { name = "alembic" },

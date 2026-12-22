@@ -1,11 +1,13 @@
 """Synthetic data only. No network fallback or user-supplied credentials."""
 
 import hmac
+import json
 import secrets
+import time
 from typing import Any, Literal
 
 import httpx
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.tiktok import (
     ORDERS,
@@ -14,11 +16,13 @@ from app.tiktok import (
     Credentials,
     Market,
     Order,
+    PlatformError,
     Product,
     Reader,
     Scenario,
     signature,
 )
+from app.tiktok_flow import Authorization, Inbox, Tokens
 
 MARKETS = {
     "MY": ("MYR", "39.90"),
@@ -81,6 +85,7 @@ def mock_transport(
             zip(products, ["AWAITING_SHIPMENT", "UNPAID"], strict=True)
         )
     ]
+    created: dict[str, Any] = {}
     throttled = False
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -127,6 +132,51 @@ def mock_transport(
             )
         if params.get("shop_cipher") != cipher:
             return httpx.Response(403)
+        if path == "/product/202309/products" and request.method == "POST":
+            payload = json.loads(request.content)
+            if (
+                created
+                or payload.get("save_mode") != "LISTING"
+                or not payload.get("main_images")
+                or not payload.get("category_id")
+            ):
+                return httpx.Response(400)
+            sku = payload["skus"][0]
+            if sku["price"]["currency"] != currency:
+                return httpx.Response(400)
+            created.update(
+                id="70003",
+                title=payload["title"],
+                status="PENDING",
+                skus=[{**sku, "id": "80003"}],
+            )
+            return ok(
+                {
+                    "product_id": created["id"],
+                    "skus": [{"id": "80003", "seller_sku": sku["seller_sku"]}],
+                }
+            )
+        if (
+            created
+            and path == "/product/202309/products/70003/inventory/update"
+            and request.method == "POST"
+        ):
+            update = json.loads(request.content)["skus"][0]
+            stock = update["inventory"][0]
+            if (
+                update["id"] != "80003"
+                or stock["warehouse_id"] != "101"
+                or stock["quantity"] < 0
+            ):
+                return httpx.Response(400)
+            created["skus"][0]["inventory"] = [stock]
+            return ok({})
+        if (
+            created
+            and path == "/product/202309/products/70003"
+            and request.method == "GET"
+        ):
+            return ok(created)
         if path in {PRODUCTS, ORDERS} and request.method == "POST":
             key, rows = (
                 ("products", products) if path == PRODUCTS else ("orders", orders)
@@ -175,4 +225,162 @@ def simulate(market: Market, scenario: Scenario) -> Preview:
             products=products,
             orders=orders,
             matched=[],
+        )
+
+
+class Exercise(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    market: Market
+    title: str = Field(min_length=1, max_length=150)
+    sku: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    initial: int = Field(ge=0, le=999999, strict=True)
+    target: int = Field(ge=0, le=999999, strict=True)
+    fault: Literal["none", "state", "expired_refresh", "bad_signature"] = "none"
+
+
+class Outcome(BaseModel):
+    mode: Literal["mock"] = "mock"
+    shop: str
+    refreshed: bool
+    product: Product
+    initial: int
+    deliveries: list[str]
+    order_id: str
+    order_status: str
+
+
+def authorize(fault: str) -> Credentials:
+    key = "demo"
+    secret = secrets.token_hex(24)
+    code = secrets.token_urlsafe(24)
+    refresh = secrets.token_urlsafe(24)
+    now = int(time.time())
+
+    def exchange(path: str, params: dict[str, str]) -> Tokens:
+        # Local stand-in for the token server. Never put grant values into access logs.
+        if path == "/api/v2/token/get" and params == {
+            "grant_type": "authorized_code",
+            "auth_code": code,
+        }:
+            expiry = now + 60
+        elif path == "/api/v2/token/refresh" and params == {
+            "grant_type": "refresh_token",
+            "refresh_token": refresh,
+        }:
+            expiry = now + 7200
+        else:
+            raise PlatformError("授权请求参数错误")
+        return Tokens.model_validate(
+            {
+                "access_token": secrets.token_urlsafe(24),
+                "refresh_token": refresh
+                if expiry == now + 60
+                else secrets.token_urlsafe(24),
+                "access_token_expire_in": expiry,
+                "refresh_token_expire_in": now
+                + (60 if fault == "expired_refresh" else 86400),
+            }
+        )
+
+    flow = Authorization(exchange)
+    flow.callback("mismatch" if fault == "state" else flow.state, code)
+    first = flow.access(now)
+    renewed = flow.access(now + 61)
+    if first == renewed:
+        raise PlatformError("模拟续期未生效")
+    return Credentials(key, secret, renewed)
+
+
+def exercise(body: Exercise) -> Outcome:
+    creds = authorize(body.fault)
+    currency, amount = MARKETS[body.market]
+    with httpx.Client(
+        base_url="https://tiktok.invalid",
+        transport=mock_transport(creds, body.market, "normal"),
+        trust_env=False,
+    ) as client:
+        reader = Reader(client, creds)
+        shop = reader.shops()[0]
+        params = {"shop_cipher": shop.cipher}
+        base = "/product/202309/products"
+        created = reader.request(
+            base,
+            params,
+            {
+                "save_mode": "LISTING",
+                "title": body.title,
+                "description": "<p>Offline demo</p>",
+                "category_id": "100001",
+                "main_images": [{"uri": "mock-image"}],
+                "skus": [
+                    {
+                        "seller_sku": body.sku,
+                        "price": {"currency": currency, "amount": amount},
+                        "inventory": [
+                            {"warehouse_id": "101", "quantity": body.initial}
+                        ],
+                    }
+                ],
+            },
+        )
+        path = base + "/" + created["product_id"]
+        before = Product.model_validate(reader.request(path, params))
+        sku = before.skus[0]
+        if sku.seller_sku != body.sku or sku.inventory[0].quantity != body.initial:
+            raise PlatformError("刊登数据回读不一致")
+        reader.request(
+            path + "/inventory/update",
+            params,
+            {
+                "skus": [
+                    {
+                        "id": sku.id,
+                        "inventory": [{"warehouse_id": "101", "quantity": body.target}],
+                    }
+                ]
+            },
+        )
+        after = Product.model_validate(reader.request(path, params))
+        if after.skus[0].inventory[0].quantity != body.target:
+            raise PlatformError("库存回读不一致")
+
+        inbox = Inbox(shop.id, creds.key, creds.secret)
+        now = int(time.time())
+        deliveries: list[str] = []
+        for notification, offset, status in [
+            ("301", 0, "AWAITING_SHIPMENT"),
+            ("301", 0, "AWAITING_SHIPMENT"),
+            ("300", -1, "UNPAID"),
+        ]:
+            raw = json.dumps(
+                {
+                    "type": 1,
+                    "shop_id": shop.id,
+                    "tts_notification_id": notification,
+                    "timestamp": now + offset,
+                    "data": {
+                        "order_id": "90001",
+                        "order_status": status,
+                        "update_time": now + offset,
+                    },
+                },
+                separators=(",", ":"),
+            ).encode()
+            signed = hmac.digest(
+                creds.secret.encode(), creds.key.encode() + raw, "sha256"
+            ).hex()
+            deliveries.append(
+                inbox.receive(
+                    raw + b" " if body.fault == "bad_signature" else raw, signed
+                )
+            )
+        order = inbox.orders["90001"]
+        return Outcome(
+            shop=shop.name,
+            refreshed=True,
+            product=after,
+            initial=sku.inventory[0].quantity,
+            deliveries=deliveries,
+            order_id=order.order_id,
+            order_status=order.order_status,
         )
