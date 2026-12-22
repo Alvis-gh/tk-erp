@@ -54,7 +54,13 @@ class Stock(BaseModel):
     quantity: int = Field(ge=0)
 
 
+class SalesAttribute(BaseModel):
+    name: str
+    value_name: str
+
+
 class Sku(BaseModel):
+    sales_attributes: list[SalesAttribute] = Field(default_factory=list)
     id: str
     seller_sku: str = ""
     inventory: list[Stock] = Field(default_factory=list)

@@ -348,3 +348,116 @@ def test_created_listing_visible_across_pages() -> None:
             "70002",
             created["product_id"],
         ]
+
+
+def test_multi_sku_selective_updates(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.tiktok_mock import Exercise, exercise
+
+    updates = []
+    original = Reader.request
+
+    def capture(
+        self: Reader,
+        path: str,
+        query: dict[str, str],
+        payload: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        if path.endswith("/inventory/update"):
+            updates.append(payload)
+        return original(self, path, query, payload)
+
+    monkeypatch.setattr(Reader, "request", capture)
+    body = Exercise.model_validate(
+        {
+            "market": "MY",
+            "title": "测试杯",
+            "sku": "BLUE",
+            "spec": "海蓝",
+            "initial": 10,
+            "target": 10,
+            "additional": [
+                {"sku": "RED", "spec": "红", "initial": 8, "target": 0},
+                {"sku": "BLACK", "spec": "黑", "initial": 0, "target": 4},
+            ],
+        }
+    )
+    result = exercise(body)
+    assert [(r.sku, r.actual, r.platform_id) for r in result.rows] == [
+        ("BLUE", 10, "80003"),
+        ("RED", 0, "80004"),
+        ("BLACK", 4, "80005"),
+    ]
+    assert updates == [
+        {
+            "skus": [
+                {"id": "80004", "inventory": [{"warehouse_id": "101", "quantity": 0}]},
+                {"id": "80005", "inventory": [{"warehouse_id": "101", "quantity": 4}]},
+            ]
+        }
+    ]
+    body.additional = []
+    assert exercise(body).rows[0].actual == 10
+    assert len(updates) == 1
+
+
+def test_multi_sku_validation(
+    client: TestClient, normal_user_token_headers: dict[str, str]
+) -> None:
+    path = api + "/shops/tiktok/exercise"
+    body = {
+        "market": "VN",
+        "title": "杯",
+        "sku": "CUP",
+        "spec": "白",
+        "initial": 0,
+        "target": 8,
+    }
+    more = {"sku": "RED", "spec": "红", "initial": 1, "target": 0}
+    for patch in ({"sku": " cup "}, {"spec": " 白 "}, {"spec": " "}, {"initial": -1}):
+        assert (
+            client.post(
+                path,
+                headers=normal_user_token_headers,
+                json={**body, "additional": [{**more, **patch}]},
+            ).status_code
+            == 422
+        )
+    rows = [{**more, "sku": f"SKU-{i}", "spec": f"规格{i}"} for i in range(20)]
+    assert (
+        client.post(
+            path, headers=normal_user_token_headers, json={**body, "additional": rows}
+        ).status_code
+        == 422
+    )
+    assert (
+        len(
+            client.post(
+                path,
+                headers=normal_user_token_headers,
+                json={**body, "additional": rows[:-1]},
+            ).json()["rows"]
+        )
+        == 20
+    )
+    result = client.post(
+        path,
+        headers=normal_user_token_headers,
+        json={**body, "additional": [more], "fault": "wrong_warehouse"},
+    )
+    assert result.status_code == 502 and "RED" in result.json()["detail"]
+
+
+def test_duplicate_platform_sku_rejected() -> None:
+    from app.tiktok_mock import ExerciseRow, listing_ids
+
+    rows = [
+        ExerciseRow(sku=code, spec=code, initial=0, target=1) for code in ("A", "B")
+    ]
+    with pytest.raises(PlatformError):
+        listing_ids(
+            {
+                "product_id": "1",
+                "skus": [{"id": "2", "seller_sku": r.sku} for r in rows],
+            },
+            rows,
+        )

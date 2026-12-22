@@ -133,3 +133,25 @@ test("离线授权、刊登和库存清零，异常回调不显示旧结果", as
   await page.getByLabel("模拟站点").selectOption("VN")
   await expect(page.getByText(/演练中止/)).toHaveCount(0)
 })
+
+test("多规格只更新变化行，按商家编码核对乱序回读", async ({ page }) => {
+  await page.goto("/shops")
+  await page.getByText("授权、刊登与库存演练").click()
+  await page.getByRole("button", { name: /添加模拟规格/ }).click()
+  await page.getByLabel("目标库存").first().fill("0")
+  const run = page.getByRole("button", { name: "运行离线演练" })
+  await run.click()
+  await expect(page.getByText("1 项变更 · 2 项核对")).toBeVisible()
+  await expect(
+    page.getByText("海蓝 · DEMO-FLASK", { exact: true }).locator(".."),
+  ).toContainText("已清零")
+  await expect(
+    page.getByText("米白 · DEMO-FLASK-2").locator(".."),
+  ).toContainText("未修改")
+  await page.getByLabel("模拟 SKU", { exact: true }).last().fill("demo-flask")
+  await run.click()
+  await expect(page.getByText("模拟 SKU 编码不能重复")).toBeVisible()
+  await page.getByRole("button", { name: "移除规格 1" }).click()
+  await run.click()
+  await expect(page.getByText("8 → 8 件")).toBeVisible()
+})

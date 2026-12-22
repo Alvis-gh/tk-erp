@@ -358,13 +358,9 @@ export type EntryInput = {
  */
 export type Exercise = {
     /**
-     * Market
+     * Spec
      */
-    market: 'MY' | 'TH' | 'VN' | 'PH' | 'SG' | 'ID';
-    /**
-     * Title
-     */
-    title: string;
+    spec?: string;
     /**
      * Sku
      */
@@ -378,9 +374,43 @@ export type Exercise = {
      */
     target: number;
     /**
+     * Market
+     */
+    market: 'MY' | 'TH' | 'VN' | 'PH' | 'SG' | 'ID';
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Additional
+     */
+    additional?: Array<ExerciseRow>;
+    /**
      * Fault
      */
     fault?: 'none' | 'state' | 'expired_refresh' | 'bad_signature' | 'wrong_warehouse';
+};
+
+/**
+ * ExerciseRow
+ */
+export type ExerciseRow = {
+    /**
+     * Spec
+     */
+    spec?: string;
+    /**
+     * Sku
+     */
+    sku: string;
+    /**
+     * Initial
+     */
+    initial: number;
+    /**
+     * Target
+     */
+    target: number;
 };
 
 /**
@@ -659,6 +689,10 @@ export type OrderInput = {
  * Outcome
  */
 export type Outcome = {
+    /**
+     * Rows
+     */
+    rows: Array<VerifiedRow>;
     /**
      * Mode
      */
@@ -1349,6 +1383,20 @@ export type SalePublic = {
 };
 
 /**
+ * SalesAttribute
+ */
+export type SalesAttribute = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Value Name
+     */
+    value_name: string;
+};
+
+/**
  * SalesItem
  */
 export type SalesItem = {
@@ -1540,6 +1588,10 @@ export type ShopsPublic = {
  * Sku
  */
 export type Sku = {
+    /**
+     * Sales Attributes
+     */
+    sales_attributes?: Array<SalesAttribute>;
     /**
      * Id
      */
@@ -2168,6 +2220,32 @@ export type VariantPublic = {
      * Id
      */
     id: string;
+};
+
+/**
+ * VerifiedRow
+ */
+export type VerifiedRow = {
+    /**
+     * Sku
+     */
+    sku: string;
+    /**
+     * Spec
+     */
+    spec: string;
+    /**
+     * Platform Id
+     */
+    platform_id: string;
+    /**
+     * Initial
+     */
+    initial: number;
+    /**
+     * Actual
+     */
+    actual: number;
 };
 
 /**

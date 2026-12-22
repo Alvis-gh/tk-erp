@@ -7,7 +7,7 @@ import time
 from typing import Any, Literal
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.tiktok import (
     ORDERS,
@@ -20,6 +20,7 @@ from app.tiktok import (
     Product,
     Reader,
     Scenario,
+    Sku,
     signature,
 )
 from app.tiktok_flow import Authorization, Inbox, Tokens
@@ -145,20 +146,22 @@ def mock_transport(
                 or not payload.get("category_id")
             ):
                 return httpx.Response(400)
-            sku = payload["skus"][0]
-            if sku["price"]["currency"] != currency:
+            rows = payload["skus"]
+            if not rows or any(row["price"]["currency"] != currency for row in rows):
                 return httpx.Response(400)
+            skus = [{**row, "id": str(80003 + i)} for i, row in enumerate(rows)]
+            # Deliberately return references in a different order than the submitted rows.
             created.update(
-                id="70003",
-                title=payload["title"],
-                status="PENDING",
-                skus=[{**sku, "id": "80003"}],
+                id="70003", title=payload["title"], status="PENDING", skus=skus
             )
             products.append(created)
             return ok(
                 {
                     "product_id": created["id"],
-                    "skus": [{"id": "80003", "seller_sku": sku["seller_sku"]}],
+                    "skus": [
+                        {"id": r["id"], "seller_sku": r["seller_sku"]}
+                        for r in reversed(skus)
+                    ],
                 }
             )
         if (
@@ -166,17 +169,25 @@ def mock_transport(
             and path == "/product/202309/products/70003/inventory/update"
             and request.method == "POST"
         ):
-            update = json.loads(request.content)["skus"][0]
-            stock = update["inventory"][0]
-            if (
-                update["id"] != "80003"
-                or stock["warehouse_id"] != "101"
-                or stock["quantity"] < 0
-            ):
+            updates = json.loads(request.content)["skus"]
+            lookup = {sku["id"]: sku for sku in created["skus"]}
+            if not updates or len({row["id"] for row in updates}) != len(updates):
                 return httpx.Response(400)
+            for update in updates:
+                if update["id"] not in lookup or len(update["inventory"]) != 1:
+                    return httpx.Response(400)
+                stock = update["inventory"][0]
+                if (
+                    stock["warehouse_id"] != "101"
+                    or type(stock["quantity"]) is not int
+                    or stock["quantity"] < 0
+                ):
+                    return httpx.Response(400)
+            for update in updates:
+                lookup[update["id"]]["inventory"] = update["inventory"]
             if wrong_warehouse:
-                stock["warehouse_id"] = "102"
-            created["skus"][0]["inventory"] = [stock]
+                lookup[updates[-1]["id"]]["inventory"][0]["warehouse_id"] = "102"
+            created["skus"].reverse()
             return ok({})
         if path in {PRODUCTS, ORDERS} and request.method == "POST":
             key, rows = (
@@ -231,19 +242,43 @@ def simulate(market: Market, scenario: Scenario) -> Preview:
         )
 
 
-class Exercise(BaseModel):
+class ExerciseRow(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    market: Market
-    title: str = Field(min_length=1, max_length=150)
+    spec: str = Field(default="默认款", min_length=1, max_length=60)
     sku: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
     initial: int = Field(ge=0, le=999999, strict=True)
     target: int = Field(ge=0, le=999999, strict=True)
+
+
+class Exercise(ExerciseRow):
+    market: Market
+    title: str = Field(min_length=1, max_length=150)
+    additional: list[ExerciseRow] = Field(default_factory=list, max_length=19)
+
+    @model_validator(mode="after")
+    def check_rows(self) -> Exercise:
+        rows = [self, *self.additional]
+        if len({r.sku.casefold() for r in rows}) != len(rows) or len(
+            {r.spec.casefold() for r in rows}
+        ) != len(rows):
+            raise ValueError("规格和 SKU 编码不能重复")
+        return self
+
     fault: Literal[
         "none", "state", "expired_refresh", "bad_signature", "wrong_warehouse"
     ] = "none"
 
 
+class VerifiedRow(BaseModel):
+    sku: str
+    spec: str
+    platform_id: str
+    initial: int
+    actual: int
+
+
 class Outcome(BaseModel):
+    rows: list[VerifiedRow]
     mode: Literal["mock"] = "mock"
     shop: str
     refreshed: bool
@@ -296,28 +331,80 @@ def authorize(fault: str) -> Credentials:
     return Credentials(key, secret, renewed)
 
 
+def listing_ids(
+    created: dict[str, Any], rows: list[ExerciseRow]
+) -> tuple[str, dict[str, str]]:
+    product_id = created.get("product_id")
+    refs = created.get("skus")
+    if (
+        not isinstance(product_id, str)
+        or not product_id.isdecimal()
+        or not isinstance(refs, list)
+        or len(refs) != len(rows)
+    ):
+        raise PlatformError("刊登响应缺少匹配的商品或 SKU")
+    ids: dict[str, str] = {}
+    for ref in refs:
+        if not isinstance(ref, dict):
+            raise PlatformError("刊登响应规格无效")
+        code, platform_id = ref.get("seller_sku"), ref.get("id")
+        if (
+            not isinstance(code, str)
+            or not isinstance(platform_id, str)
+            or not platform_id.isdecimal()
+            or code in ids
+            or platform_id in ids.values()
+        ):
+            raise PlatformError("平台 SKU 编号缺失或重复")
+        ids[code] = platform_id
+    if set(ids) != {row.sku for row in rows}:
+        raise PlatformError("商家 SKU 与刊登请求不匹配")
+    return product_id, ids
+
+
 def verify_listing(
     product: Product,
     product_id: str,
-    sku_id: str,
-    body: Exercise,
-    expected: int,
-    stage: str,
-) -> None:
-    # This exercise creates exactly one SKU with a single warehouse allocation.
+    ids: dict[str, str],
+    title: str,
+    rows: list[ExerciseRow],
+    *,
+    updated: bool,
+) -> list[VerifiedRow]:
+    stage = "库存" if updated else "刊登"
+    by_code: dict[str, Sku] = {sku.seller_sku: sku for sku in product.skus}
     if (
         product.id != product_id
-        or product.title != body.title
-        or len(product.skus) != 1
+        or product.title != title
+        or len(product.skus) != len(rows)
+        or set(by_code) != set(ids)
     ):
         raise PlatformError(stage + "回读不一致：商品或规格不匹配")
-    sku = product.skus[0]
-    if sku.id != sku_id or sku.seller_sku != body.sku:
-        raise PlatformError(stage + "回读不一致：SKU 不匹配")
-    if len(sku.inventory) != 1 or sku.inventory[0].warehouse_id != "101":
-        raise PlatformError(stage + "回读不一致：仓库不匹配")
-    if sku.inventory[0].quantity != expected:
-        raise PlatformError(stage + "回读不一致：数量不匹配")
+    verified = []
+    for row in rows:
+        sku = by_code[row.sku]
+        if (
+            sku.id != ids[row.sku]
+            or len(sku.sales_attributes) != 1
+            or sku.sales_attributes[0].value_name != row.spec
+        ):
+            raise PlatformError(stage + "回读不一致：SKU 或规格不匹配 · " + row.sku)
+        if len(sku.inventory) != 1 or sku.inventory[0].warehouse_id != "101":
+            raise PlatformError(stage + "回读不一致：仓库不匹配 · " + row.sku)
+        actual = sku.inventory[0].quantity
+        if actual != (row.target if updated else row.initial):
+            raise PlatformError(stage + "回读不一致：数量不匹配 · " + row.sku)
+        verified.append(
+            VerifiedRow(
+                sku=row.sku,
+                spec=row.spec,
+                platform_id=sku.id,
+                initial=row.initial,
+                actual=actual,
+            )
+        )
+    product.skus = [by_code[row.sku] for row in rows]
+    return verified
 
 
 def exercise(body: Exercise) -> Outcome:
@@ -337,6 +424,7 @@ def exercise(body: Exercise) -> Outcome:
         shop = reader.shops()[0]
         params = {"shop_cipher": shop.cipher}
         base = "/product/202309/products"
+        rows: list[ExerciseRow] = [body, *body.additional]
         created = reader.request(
             base,
             params,
@@ -348,47 +436,35 @@ def exercise(body: Exercise) -> Outcome:
                 "main_images": [{"uri": "mock-image"}],
                 "skus": [
                     {
-                        "seller_sku": body.sku,
+                        "seller_sku": row.sku,
+                        "sales_attributes": [{"name": "Style", "value_name": row.spec}],
                         "price": {"currency": currency, "amount": amount},
-                        "inventory": [
-                            {"warehouse_id": "101", "quantity": body.initial}
-                        ],
+                        "inventory": [{"warehouse_id": "101", "quantity": row.initial}],
                     }
+                    for row in rows
                 ],
             },
         )
-        product_id = created.get("product_id")
-        refs = created.get("skus")
-        if (
-            not isinstance(product_id, str)
-            or not product_id.isdecimal()
-            or not isinstance(refs, list)
-            or len(refs) != 1
-            or not isinstance(refs[0], dict)
-            or refs[0].get("seller_sku") != body.sku
-        ):
-            raise PlatformError("刊登响应缺少匹配的商品或 SKU")
-        sku_id = refs[0].get("id")
-        if not isinstance(sku_id, str) or not sku_id.isdecimal():
-            raise PlatformError("刊登响应缺少 SKU 编号")
+        product_id, ids = listing_ids(created, rows)
         path = base + "/" + product_id
         before = Product.model_validate(reader.request(path, params))
-        verify_listing(before, product_id, sku_id, body, body.initial, "刊登")
-        sku = before.skus[0]
-        reader.request(
-            path + "/inventory/update",
-            params,
+        verify_listing(before, product_id, ids, body.title, rows, updated=False)
+        changes = [
             {
-                "skus": [
-                    {
-                        "id": sku.id,
-                        "inventory": [{"warehouse_id": "101", "quantity": body.target}],
-                    }
-                ]
-            },
-        )
+                "id": ids[row.sku],
+                "inventory": [{"warehouse_id": "101", "quantity": row.target}],
+            }
+            for row in rows
+            if row.target != row.initial
+        ]
+        if changes:
+            reader.request(path + "/inventory/update", params, {"skus": changes})
+        elif body.fault == "wrong_warehouse":
+            raise PlatformError("请至少修改一项库存以模拟仓库不匹配")
         after = Product.model_validate(reader.request(path, params))
-        verify_listing(after, product_id, sku_id, body, body.target, "库存")
+        verified = verify_listing(
+            after, product_id, ids, body.title, rows, updated=True
+        )
 
         inbox = Inbox(shop.id, creds.key, creds.secret)
         now = int(time.time())
@@ -425,7 +501,8 @@ def exercise(body: Exercise) -> Outcome:
             shop=shop.name,
             refreshed=True,
             product=after,
-            initial=sku.inventory[0].quantity,
+            initial=body.initial,
+            rows=verified,
             deliveries=deliveries,
             order_id=order.order_id,
             order_status=order.order_status,
